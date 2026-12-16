@@ -251,78 +251,82 @@ export function RequestForm({ ptoRemaining, editRequest, mode = "employee", onCa
             : `${isAdmin ? "They have" : "You have"} ${ptoRemaining}h of PTO left this year${isAdmin && editRequest?.status === "Approved" && editRequest.requestType === "PTO" ? ", counting this request's own hours" : ""}.`}
         </p>
       ) : null}
-      <div className="split">
-        <h3>Make-up plan</h3>
-        <button className="btn-ghost compact" type="button" onClick={addMakeupRow}>
-          <IconPlus />
-          Add row
-        </button>
-      </div>
-      <div className="makeup-plan-rows">
-        {makeupRows.map((row) => (
-          <div className="makeup-plan-row" key={row.id}>
-            <div className="field-grid shift-grid">
-              <label>
-                Date
-                <DatePickerInput
-                  name="makeupDate"
-                  value={row.date}
-                  onChange={(value) => setMakeupRows((rows) => rows.map((item) => item.id === row.id
-                    ? { ...item, date: value }
-                    : item
-                  ))}
-                />
-              </label>
-              <label>
-                Shift
-                <DropdownField
-                  value={row.preset}
-                  options={shiftPresetOptions}
-                  placeholder="Choose shift"
-                  onChange={(value) => applyMakeupPreset(row.id, value as ShiftPresetValue)}
-                />
-              </label>
-              <label>
-                From
-                <TimeSelect
-                  name="makeupStart"
-                  range="full-day"
-                  disabled={row.preset !== "custom"}
-                  value={row.startTime}
-                  onChange={(value) => setMakeupRows((rows) => rows.map((item) => item.id === row.id
-                    ? { ...item, startTime: value }
-                    : item
-                  ))}
-                />
-              </label>
-              <label>
-                To
-                <TimeSelect
-                  name="makeupEnd"
-                  range="full-day"
-                  disabled={row.preset !== "custom"}
-                  value={row.endTime}
-                  onChange={(value) => setMakeupRows((rows) => rows.map((item) => item.id === row.id
-                    ? { ...item, endTime: value }
-                    : item
-                  ))}
-                />
-              </label>
-              <CairoHint date={row.date} startTime={row.startTime} endTime={row.endTime} />
+      {needsMakeup ? (
+        <>
+        <div className="split">
+          <h3>Make-up plan</h3>
+          <button className="btn-ghost compact" type="button" onClick={addMakeupRow}>
+            <IconPlus />
+            Add row
+          </button>
+        </div>
+        <div className="makeup-plan-rows">
+          {makeupRows.map((row) => (
+            <div className="makeup-plan-row" key={row.id}>
+              <div className="field-grid shift-grid">
+                <label>
+                  Date
+                  <DatePickerInput
+                    name="makeupDate"
+                    value={row.date}
+                    onChange={(value) => setMakeupRows((rows) => rows.map((item) => item.id === row.id
+                      ? { ...item, date: value }
+                      : item
+                    ))}
+                  />
+                </label>
+                <label>
+                  Shift
+                  <DropdownField
+                    value={row.preset}
+                    options={shiftPresetOptions}
+                    placeholder="Choose shift"
+                    onChange={(value) => applyMakeupPreset(row.id, value as ShiftPresetValue)}
+                  />
+                </label>
+                <label>
+                  From
+                  <TimeSelect
+                    name="makeupStart"
+                    range="full-day"
+                    disabled={row.preset !== "custom"}
+                    value={row.startTime}
+                    onChange={(value) => setMakeupRows((rows) => rows.map((item) => item.id === row.id
+                      ? { ...item, startTime: value }
+                      : item
+                    ))}
+                  />
+                </label>
+                <label>
+                  To
+                  <TimeSelect
+                    name="makeupEnd"
+                    range="full-day"
+                    disabled={row.preset !== "custom"}
+                    value={row.endTime}
+                    onChange={(value) => setMakeupRows((rows) => rows.map((item) => item.id === row.id
+                      ? { ...item, endTime: value }
+                      : item
+                    ))}
+                  />
+                </label>
+                <CairoHint date={row.date} startTime={row.startTime} endTime={row.endTime} />
+              </div>
+              {makeupRows.length > 1 ? (
+                <button
+                  aria-label="Remove make-up row"
+                  className="btn-ghost compact icon-only"
+                  type="button"
+                  onClick={() => removeMakeupRow(row.id)}
+                >
+                  <IconX />
+                </button>
+              ) : null}
             </div>
-            {makeupRows.length > 1 ? (
-              <button
-                aria-label="Remove make-up row"
-                className="btn-ghost compact icon-only"
-                type="button"
-                onClick={() => removeMakeupRow(row.id)}
-              >
-                <IconX />
-              </button>
-            ) : null}
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+        </>
+      ) : null}
       {needsMakeup && requestedHours > 0 ? (
         <p className={`notice ${makeupCovered ? "success" : "warning"}`} aria-live="polite">
           Make-up planned: <strong>{makeupHours}h</strong> of <strong>{requestedHours}h</strong> needed

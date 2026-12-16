@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { parseMakeupEntries } from "../src/lib/app-data";
+import { parseMakeupEntries, parseRequestPayload } from "../src/lib/app-data";
 import { calculateHours } from "../src/lib/pto";
 import { SHIFT_PRESETS, shiftPresetFor } from "../src/lib/shift-presets";
 
@@ -55,5 +55,22 @@ assert.throws(
   () => parseMakeupEntries(formData([["2026-07-10", "13:00", "09:00"]])),
   /valid start and end/
 );
+
+// PTO requests can't carry make-up hours.
+function ptoForm(rows: Array<[string, string, string]>) {
+  const data = formData(rows);
+  data.set("requestType", "PTO");
+  data.set("reason", "trip");
+  data.set("segmentDate", "2026-07-09");
+  data.set("segmentStart", "09:00");
+  data.set("segmentEnd", "13:00");
+  return data;
+}
+
+assert.throws(
+  () => parseRequestPayload(ptoForm([["2026-07-10", "09:00", "11:00"]])),
+  /PTO requests can't include make-up hours/
+);
+assert.equal(parseRequestPayload(ptoForm([])).makeupEntries.length, 0);
 
 console.log("Make-up plan parsing tests passed.");

@@ -1093,6 +1093,9 @@ export function parseRequestPayload(formData: FormData): RequestPayload {
   const makeupHours = roundHours(makeupEntries.reduce((total, entry) => total + entry.plannedHours, 0));
 
   if (!requestedHours) throw new Error("Requested time must have a valid start and end.");
+  if (requestType === "PTO" && makeupEntries.length) {
+    throw new Error("PTO requests can't include make-up hours.");
+  }
   if (requestType !== "PTO") {
     if (!makeupHours) throw new Error("Additional time off requires a make-up plan.");
     if (makeupHours < requestedHours) {
