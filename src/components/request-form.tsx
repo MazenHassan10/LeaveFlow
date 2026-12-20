@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { adminUpdateRequestAction, submitTimeOffRequest, updateTimeOffRequest, type SubmitRequestState } from "@/app/actions";
 import type { TimeOffRequest } from "@/src/lib/app-data";
-import { formatPacificRangeIn } from "@/src/lib/app-time";
-import { calculateHours } from "@/src/lib/pto";
+import { formatPacificRangeIn, losAngelesDate } from "@/src/lib/app-time";
+import { calculateHours, canUsePriorYear, isExtraHours, isLegacyRequestType, NEW_POLICY_START } from "@/src/lib/pto";
 import { SHIFT_PRESETS, shiftPresetFor, type ShiftPresetValue } from "@/src/lib/shift-presets";
 import { DatePickerInput } from "./date-picker-input";
 import { DropdownField } from "./dropdown-field";
@@ -33,11 +33,19 @@ const initialState: SubmitRequestState = {
   message: ""
 };
 
-const requestTypeOptions = [
-  { value: "PTO", label: "PTO" },
-  { value: "Additional Time Off", label: "Additional Time Off" },
-  { value: "Emergency/Exception", label: "Emergency/Exception" },
-];
+// The old make-up types can only be picked for 2026 dates, so they disappear once 2026 is over
+// (an existing request of that type keeps it while being edited).
+function requestTypeOptionsFor(today: string, currentType?: string) {
+  const options = [
+    { value: "PTO", label: "PTO" },
+    { value: "Extra Hours", label: "Extra hours (earn PTO)" },
+  ];
+  for (const legacy of ["Additional Time Off", "Emergency/Exception"]) {
+    if (today < NEW_POLICY_START) options.push({ value: legacy, label: `${legacy} (2026 dates only)` });
+    else if (currentType === legacy) options.push({ value: legacy, label: legacy });
+  }
+  return options;
+}
 
 const shiftPresetOptions = SHIFT_PRESETS.map((preset) => ({
   value: preset.value,
@@ -72,6 +80,8 @@ function CairoHint({ date, startTime, endTime }: { date: string; startTime: stri
 type RequestFormProps = {
   // Remaining PTO for the current year, used to warn before submitting.
   ptoRemaining: number;
+  // Extra hours asked for this year that are not marked worked yet.
+  plannedExtraHours?: number;
   // When set, the form edits this pending request instead of creating a new one.
   editRequest?: TimeOffRequest | null;
   // "admin": an Admin or Manager fixing someone's pending or approved request from the dashboard.
@@ -86,7 +96,7 @@ async function adminSave(_previousState: SubmitRequestState, formData: FormData)
   return result.status === "done" ? { status: "updated", message: result.message } : { status: "error", message: result.message };
 }
 
-export function RequestForm({ ptoRemaining, editRequest, mode = "employee", onCancel, onDone }: RequestFormProps) {
+export function RequestForm({ ptoRemaining, plannedExtraHours = 0, editRequest, mode = "employee", onCancel, onDone }: RequestFormProps) {
   const isAdmin = mode === "admin" && Boolean(editRequest);
   const router = useRouter();
   const editSegment = editRequest?.segments[0];
@@ -96,15 +106,33 @@ export function RequestForm({ ptoRemaining, editRequest, mode = "employee", onCa
     ? { preset: presetForTimes(editSegment.startTime, editSegment.endTime), startTime: editSegment.startTime, endTime: editSegment.endTime }
     : { preset: "custom", startTime: "", endTime: "" });
   const [makeupRows, setMakeupRows] = useState<MakeupRow[]>(() => initialMakeupRows(editRequest));
+  // January days off can use last year's leftover hours first. On by default: those hours expire otherwise.
+  const [usePriorYear, setUsePriorYear] = useState(editRequest ? (editRequest.priorYearHours ?? 0) > 0 : true);
   const [state, formAction] = useActionState(isAdmin ? adminSave : editRequest ? updateTimeOffRequest : submitTimeOffRequest, initialState);
   const formRef = useRef<HTMLFormElement>(null);
   const previousRowCount = useRef(makeupRows.length);
 
   const requestedHours = calculateHours(timeOff.startTime, timeOff.endTime);
   const makeupHours = roundHours(makeupRows.reduce((total, row) => total + calculateHours(row.startTime, row.endTime), 0));
-  const needsMakeup = requestType !== "PTO";
+  const earnsPto = isExtraHours(requestType);
+  const needsMakeup = isLegacyRequestType(requestType);
+  const hasShiftRows = earnsPto || needsMakeup;
   const makeupCovered = makeupHours >= requestedHours && makeupHours > 0;
-  const exceedsPto = requestType === "PTO" && requestedHours > ptoRemaining;
+  const today = losAngelesDate();
+  const balanceYear = Number(today.slice(0, 4));
+  const dateYear = segmentDate ? Number(segmentDate.slice(0, 4)) : balanceYear;
+  // The balance we know is this year's, so the warning only applies to days off taken this year.
+  const exceedsPto = requestType === "PTO" && dateYear === balanceYear && requestedHours > ptoRemaining;
+  const submittedDate = editRequest ? losAngelesDate(new Date(editRequest.submittedAt)) : today;
+  const priorYearOffered = requestType === "PTO" && Boolean(segmentDate) && canUsePriorYear(segmentDate, submittedDate);
+  // Last year's balance is only known while that year is still running.
+  const priorKnown = priorYearOffered && dateYear - 1 === balanceYear;
+  const priorOwn = editRequest?.status === "Approved" && editRequest.requestType === "PTO" ? editRequest.priorYearHours ?? 0 : 0;
+  const priorAvailable = roundHours(Math.max(ptoRemaining + plannedExtraHours + priorOwn, 0));
+  const fromPrior = roundHours(Math.min(requestedHours, priorAvailable));
+  const requestTypeOptions = requestTypeOptionsFor(today, editRequest?.requestType);
+  // Only an admin fixing an existing old-type request may keep it on a 2027 date.
+  const legacyTooLate = needsMakeup && segmentDate >= NEW_POLICY_START && !(isAdmin && editRequest?.requestType === requestType);
 
   useEffect(() => {
     if (state.status !== "updated") return;
@@ -204,9 +232,32 @@ export function RequestForm({ ptoRemaining, editRequest, mode = "employee", onCa
         />
       </label>
       <label>
-        Reason
-        <textarea name="reason" placeholder="Brief written request" defaultValue={editRequest?.reason ?? ""} />
+        {earnsPto ? "Reason (optional)" : "Reason"}
+        <textarea
+          name="reason"
+          placeholder={earnsPto ? "What the extra hours are for" : "Brief written request"}
+          defaultValue={editRequest?.reason ?? ""}
+        />
       </label>
+      {earnsPto ? (
+        <label>
+          What {isAdmin ? "they" : "you"}'ll work on (optional)
+          <textarea
+            name="workNote"
+            maxLength={500}
+            placeholder="The task or project, or the day off these hours are for"
+            defaultValue={editRequest?.workNote ?? ""}
+          />
+        </label>
+      ) : null}
+      {earnsPto ? (
+        <p className="notice info">
+          Log extra hours {isAdmin ? "they" : "you"} already worked, or plan them ahead. Hours already worked are added to {isAdmin ? "their" : "your"} PTO
+          as soon as an admin approves them; planned hours are added once an admin marks the shift as worked.
+          They count for the calendar year they were worked in.
+        </p>
+      ) : (
+      <>
       <h3>Time off</h3>
       <div className="field-grid shift-grid">
         <label>
@@ -244,17 +295,42 @@ export function RequestForm({ ptoRemaining, editRequest, mode = "employee", onCa
         </label>
       </div>
       <CairoHint date={segmentDate} startTime={timeOff.startTime} endTime={timeOff.endTime} />
-      {requestType === "PTO" ? (
+      </>
+      )}
+      {legacyTooLate ? (
+        <p className="notice warning" role="alert">
+          From January 1, 2027 time off is PTO only, so this will be refused. Choose PTO, or request extra hours first to earn more.
+        </p>
+      ) : null}
+      {/* Only admins see the balance and choose which year pays; employees just ask for the time off. */}
+      {isAdmin && priorYearOffered ? (
+        <>
+          <label className="checkbox-label">
+            <input type="checkbox" name="usePriorYear" checked={usePriorYear} onChange={(event) => setUsePriorYear(event.target.checked)} />
+            Use {isAdmin ? "their" : "my"} {dateYear - 1} hours first for this January day off
+          </label>
+          {usePriorYear && priorKnown && requestedHours > 0 ? (
+            <p className="notice info" aria-live="polite">
+              <strong>{fromPrior}h</strong> from {dateYear - 1}
+              {requestedHours > fromPrior ? <> and <strong>{roundHours(requestedHours - fromPrior)}h</strong> from {dateYear}</> : null}.
+              {" "}{priorAvailable}h {priorAvailable === 1 ? "is" : "are"} available from {dateYear - 1}
+              {plannedExtraHours > 0 ? `, counting ${plannedExtraHours}h of extra hours that still have to be worked before this can be approved` : ""}.
+            </p>
+          ) : null}
+          {!usePriorYear ? <p className="form-hint">This will come out of {dateYear} PTO only. Unused {dateYear - 1} hours end on December 31.</p> : null}
+        </>
+      ) : null}
+      {isAdmin && requestType === "PTO" && dateYear === balanceYear ? (
         <p className={`notice ${exceedsPto ? "warning" : "info"}`} role={exceedsPto ? "alert" : undefined}>
           {exceedsPto
-            ? `This needs ${requestedHours}h of PTO but ${isAdmin ? "they" : "you"} only have ${ptoRemaining}h left. It will be refused.`
+            ? `This needs ${requestedHours}h of PTO but ${isAdmin ? "they" : "you"} only have ${ptoRemaining}h left, so it will be refused. More PTO is earned by working approved extra hours first.`
             : `${isAdmin ? "They have" : "You have"} ${ptoRemaining}h of PTO left this year${isAdmin && editRequest?.status === "Approved" && editRequest.requestType === "PTO" ? ", counting this request's own hours" : ""}.`}
         </p>
       ) : null}
-      {needsMakeup ? (
+      {hasShiftRows ? (
         <>
         <div className="split">
-          <h3>Make-up plan</h3>
+          <h3>{earnsPto ? "Extra hours" : "Make-up plan"}</h3>
           <button className="btn-ghost compact" type="button" onClick={addMakeupRow}>
             <IconPlus />
             Add row
@@ -314,7 +390,7 @@ export function RequestForm({ ptoRemaining, editRequest, mode = "employee", onCa
               </div>
               {makeupRows.length > 1 ? (
                 <button
-                  aria-label="Remove make-up row"
+                  aria-label={earnsPto ? "Remove extra-hours row" : "Remove make-up row"}
                   className="btn-ghost compact icon-only"
                   type="button"
                   onClick={() => removeMakeupRow(row.id)}
@@ -326,6 +402,11 @@ export function RequestForm({ ptoRemaining, editRequest, mode = "employee", onCa
           ))}
         </div>
         </>
+      ) : null}
+      {earnsPto && makeupHours > 0 ? (
+        <p className="notice success" aria-live="polite">
+          Extra hours: <strong>{makeupHours}h</strong>, which adds <strong>{makeupHours}h</strong> of PTO once approved and worked.
+        </p>
       ) : null}
       {needsMakeup && requestedHours > 0 ? (
         <p className={`notice ${makeupCovered ? "success" : "warning"}`} aria-live="polite">

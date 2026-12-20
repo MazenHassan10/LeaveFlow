@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { buildMonthDays, groupEventsByDate, type ReportCalendarEvent } from "@/src/lib/report-calendar";
 import { formatDateLabelInLosAngeles, formatPacificRangeIn, formatTimeRange12Hour, formatWeekdayDateLabel } from "@/src/lib/app-time";
+import { requestTypeLabel, shiftKindLabel } from "@/src/lib/pto";
 import { cn } from "@/src/lib/utils";
 import { Badge } from "./ui/badge";
 import { StatusBadge } from "./status-badge";
@@ -12,7 +13,7 @@ type TypeFilter = "all" | "off" | "makeup";
 const TYPE_FILTERS: Array<{ value: TypeFilter; label: string }> = [
   { value: "all", label: "All" },
   { value: "off", label: "Time off" },
-  { value: "makeup", label: "Make-up" },
+  { value: "makeup", label: "Extra & make-up" },
 ];
 // A day cell shows this many entries; the rest sit behind "+N more".
 const VISIBLE_PER_DAY = 3;
@@ -26,7 +27,7 @@ function roundHours(value: number) {
 }
 
 function typeLabel(event: ReportCalendarEvent) {
-  return event.type === "off" ? "Off" : "Make-up";
+  return event.type === "off" ? "Off" : shiftKindLabel(event.requestType);
 }
 
 function timeRange(event: ReportCalendarEvent) {
@@ -55,7 +56,7 @@ function EventDetail({ event, personal }: { event: ReportCalendarEvent; personal
       </div>
       <span>{personal ? `${event.hours}h` : `${timeRange(event)} PT · ${event.hours}h`}</span>
       {cairo ? <small>{cairo}</small> : null}
-      <small>{event.requestType}{event.reason ? ` · ${event.reason}` : ""}</small>
+      <small>{requestTypeLabel(event.requestType)}{event.reason ? ` · ${event.reason}` : ""}</small>
     </div>
   );
 }
@@ -182,7 +183,7 @@ export function ReportCalendar({ month, today, events, shortNames, personal = fa
                 totals.off || totals.makeup ? (
                   <div className="calendar-week-total" key={`total-${week[0]}`}>
                     {totals.off ? <span>Off {totals.off}h</span> : null}
-                    {totals.makeup ? <span>Make-up {totals.makeup}h</span> : null}
+                    {totals.makeup ? <span>Extra/make-up {totals.makeup}h</span> : null}
                   </div>
                 ) : null,
               ];
@@ -213,7 +214,7 @@ export function ReportCalendar({ month, today, events, shortNames, personal = fa
             <strong>{formatDateLabelInLosAngeles(date)}</strong>
             {(eventsByDate[date] || []).map((event) => <EventDetail key={event.id} event={event} personal={personal} />)}
           </div>
-        )) : <p className="empty">Nothing approved {typeFilter === "makeup" ? "for make-up " : typeFilter === "off" ? "as time off " : ""}this month.</p>}
+        )) : <p className="empty">Nothing approved {typeFilter === "makeup" ? "as extra or make-up hours " : typeFilter === "off" ? "as time off " : ""}this month.</p>}
       </div>
     </section>
   );

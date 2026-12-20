@@ -20,8 +20,8 @@ export function AdminAllowancesTab({ snapshot, filters }: { snapshot: AppSnapsho
     <div className="data-table allowance-table" role="table" aria-label="PTO allowances">
       <div className="data-row data-head" role="row">
         <span role="columnheader">Employee</span>
-        <span role="columnheader">Allowance (h)</span>
-        <span role="columnheader">Used and left{year ? ` (${year})` : ""}</span>
+        <span role="columnheader">Yearly allowance (h)</span>
+        <span role="columnheader">Used, earned and left{year ? ` (${year})` : ""}</span>
         <span role="columnheader" className="align-end"><span className="sr-only">Save</span></span>
       </div>
       {people.map((profile) => (
@@ -34,14 +34,17 @@ export function AdminAllowancesTab({ snapshot, filters }: { snapshot: AppSnapsho
 function AllowanceRow({ profile, balance }: { profile: UserProfile; balance?: PtoBalance }) {
   const saved = balance?.annualAllowanceHours ?? PTO_ALLOWANCE_HOURS;
   const used = balance?.usedHours ?? 0;
+  const earned = balance?.earnedHours ?? 0;
   const [value, setValue] = useState(String(saved));
   const allowance = Number(value);
   const valid = value.trim() !== "" && Number.isFinite(allowance) && allowance >= 0;
   const dirty = valid && allowance !== saved;
   // Preview with the value being typed so the bar reacts before saving.
   const shownAllowance = valid ? allowance : saved;
-  const left = Number((shownAllowance - used).toFixed(2));
-  const ratio = shownAllowance > 0 ? Math.min(1, used / shownAllowance) : used > 0 ? 1 : 0;
+  // Extra hours that were worked add to what the person can take.
+  const available = Number((shownAllowance + earned).toFixed(2));
+  const left = Number((available - used).toFixed(2));
+  const ratio = available > 0 ? Math.min(1, used / available) : used > 0 ? 1 : 0;
   const tone = left <= 0 ? "is-empty" : ratio >= 0.75 ? "is-low" : "";
 
   return (
@@ -68,10 +71,10 @@ function AllowanceRow({ profile, balance }: { profile: UserProfile; balance?: Pt
         </label>
       </span>
       <span role="cell" className="usage">
-        <span className={`usage-bar ${tone}`} role="img" aria-label={`${used} of ${shownAllowance} hours used`}>
+        <span className={`usage-bar ${tone}`} role="img" aria-label={`${used} of ${available} hours used`}>
           <span style={{ width: `${Math.round(ratio * 100)}%` }} />
         </span>
-        <small className={tone === "is-empty" ? "usage-empty" : undefined}>{used}h used · {Math.max(left, 0)}h left</small>
+        <small className={tone === "is-empty" ? "usage-empty" : undefined}>{used}h used{earned ? ` · ${earned}h earned` : ""} · {Math.max(left, 0)}h left</small>
       </span>
       <span role="cell" className="align-end row-actions">
         {dirty ? (

@@ -9,6 +9,7 @@ import {
   formatTimestampInLosAngeles,
   formatWeekdayDateLabel
 } from "@/src/lib/app-time";
+import { isExtraHours, priorYearSplitLabel, requestTypeLabel } from "@/src/lib/pto";
 import { ActionForm } from "./action-form";
 import { PendingSubmitButton } from "./pending-submit-button";
 import { StatusBadge } from "./status-badge";
@@ -50,17 +51,32 @@ export function RequestCard({ request }: { request: TimeOffRequest }) {
   const isPending = request.status === "Pending";
   // Make-up verification only means something once the request is approved.
   const showVerification = request.status === "Approved";
+  const extra = isExtraHours(request.requestType);
+  const earned = request.makeupEntries
+    .filter((entry) => entry.verificationStatus === "Worked")
+    .reduce((total, entry) => total + entry.plannedHours, 0);
 
   return (
     <article className="request-card employee-request-card">
       <header className="employee-request-head">
         <div>
-          <strong>{request.requestType}</strong>
-          <span>{request.totalRequestedHours}h off{request.totalMakeupHours ? ` · ${request.totalMakeupHours}h make-up` : ""}</span>
+          <strong>{requestTypeLabel(request.requestType)}</strong>
+          {extra ? (
+            <span>
+              {request.totalMakeupHours}h planned
+              {showVerification ? ` · ${Number(earned.toFixed(2))}h added to PTO` : ""}
+            </span>
+          ) : (
+            <span>
+              {request.totalRequestedHours}h off{request.totalMakeupHours ? ` · ${request.totalMakeupHours}h make-up` : ""}
+              {priorYearSplitLabel(request) ? ` · ${priorYearSplitLabel(request)}` : ""}
+            </span>
+          )}
         </div>
         <StatusBadge value={request.status} />
       </header>
 
+      {request.segments.length ? (
       <section aria-label="Time off">
         <p className="schedule-label">Time off</p>
         <ul className="schedule-list">
@@ -75,10 +91,11 @@ export function RequestCard({ request }: { request: TimeOffRequest }) {
           ))}
         </ul>
       </section>
+      ) : null}
 
       {request.makeupEntries.length ? (
-        <section aria-label="Make-up plan">
-          <p className="schedule-label">Make-up plan</p>
+        <section aria-label={extra ? "Extra hours" : "Make-up plan"}>
+          <p className="schedule-label">{extra ? "Extra hours" : "Make-up plan"}</p>
           <ul className="schedule-list">
             {request.makeupEntries.map((entry) => (
               <ScheduleRow
@@ -95,6 +112,7 @@ export function RequestCard({ request }: { request: TimeOffRequest }) {
       ) : null}
 
       {request.reason ? <p className="request-reason">{request.reason}</p> : null}
+      {request.workNote ? <p className="request-reason">Working on: {request.workNote}</p> : null}
       {request.isLateNotice ? <p className="notice warning">Late notice: under 14 calendar days.</p> : null}
       <small className="request-decision">{decisionLine(request)}</small>
       {request.approverComment ? <p className="decision-note"><strong>Note from your admin:</strong> {request.approverComment}</p> : null}

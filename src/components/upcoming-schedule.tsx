@@ -1,6 +1,7 @@
 import type { ReportCalendarEvent } from "@/src/lib/report-calendar";
 import { formatPacificRangeIn, formatTimeRange12Hour, formatWeekdayDateLabel } from "@/src/lib/app-time";
 import { UPCOMING_WINDOW_DAYS } from "@/src/lib/employee-schedule";
+import { shiftKindLabel } from "@/src/lib/pto";
 import { Badge } from "./ui/badge";
 
 export function UpcomingSchedule({ events }: { events: ReportCalendarEvent[] }) {
@@ -19,7 +20,7 @@ export function UpcomingSchedule({ events }: { events: ReportCalendarEvent[] }) 
                   {cairo ? <small>{cairo}</small> : null}
                 </div>
                 <Badge variant={event.type === "off" ? "violet" : "success"}>
-                  {event.type === "off" ? "Day off" : "Make-up"}
+                  {event.type === "off" ? "Day off" : shiftKindLabel(event.requestType)}
                 </Badge>
               </li>
             );

@@ -1,6 +1,7 @@
 import type { AppSnapshot } from "./app-data";
 import { formatTime12Hour, formatWeekdayDateLabel } from "./app-time";
-import { approvedRequests, buildMonthSummary, inMonth } from "./report-summary";
+import { isExtraHours, requestTypeLabel } from "./pto";
+import { approvedRequests, buildMonthSummary, inMonth, roundHours } from "./report-summary";
 
 export type ExportKind = "summary" | "detail";
 
@@ -20,7 +21,9 @@ export const SUMMARY_HEADER = [
   "Employee", "Email", "Role", "Month",
   "PTO hours", "Additional time off hours", "Emergency/Exception hours", "Total hours off",
   "Make-up hours planned", "Make-up hours worked", "Make-up hours not worked", "Make-up hours not yet marked",
-  "PTO hours left (current year)"
+  "PTO hours left (current year)",
+  "Extra hours planned", "Extra hours worked (PTO earned)", "Extra hours not worked", "Extra hours not yet marked",
+  "PTO hours earned (current year)"
 ];
 
 // One row per employee: approved hours off and make-up hours whose dates fall in the month.
@@ -28,14 +31,18 @@ export function buildSummaryRows(snapshot: AppSnapshot, month: string) {
   const rows = buildMonthSummary(snapshot, month).rows.map((row) => [
     row.profile.fullName, row.profile.email, row.profile.role, month,
     row.ptoHours, row.additionalHours, row.emergencyHours, row.offHours,
-    row.makeupPlannedHours, row.makeupWorkedHours, row.makeupNotWorkedHours, row.makeupPendingHours,
-    row.balance ? row.balance.remainingHours : ""
+    // Make-up columns hold only the old make-up shifts; extra hours have their own columns.
+    roundHours(row.makeupPlannedHours - row.extraPlannedHours), roundHours(row.makeupWorkedHours - row.extraWorkedHours),
+    roundHours(row.makeupNotWorkedHours - row.extraNotWorkedHours), roundHours(row.makeupPendingHours - row.extraPendingHours),
+    row.balance ? row.balance.remainingHours : "",
+    row.extraPlannedHours, row.extraWorkedHours, row.extraNotWorkedHours, row.extraPendingHours,
+    row.balance ? row.balance.earnedHours : ""
   ]);
   return [SUMMARY_HEADER, ...rows];
 }
 
 export const DETAIL_HEADER = [
-  "Date", "Weekday", "Employee", "Email", "Entry", "Request type", "Start (PT)", "End (PT)", "Hours", "Make-up status", "Reason"
+  "Date", "Weekday", "Employee", "Email", "Entry", "Request type", "Start (PT)", "End (PT)", "Hours", "Shift status", "Reason"
 ];
 
 // One row per approved day off or make-up shift in the month, in date order.
@@ -50,7 +57,7 @@ export function buildDetailRows(snapshot: AppSnapshot, month: string) {
         formatTime12Hour(segment.startTime), formatTime12Hour(segment.endTime), segment.requestedHours, "", request.reason]);
     }
     for (const entry of request.makeupEntries.filter((m) => inMonth(m.date, month))) {
-      rows.push([entry.date, formatWeekdayDateLabel(entry.date).split(",")[0], ...base, "Make-up", request.requestType,
+      rows.push([entry.date, formatWeekdayDateLabel(entry.date).split(",")[0], ...base, isExtraHours(request.requestType) ? "Extra hours" : "Make-up", requestTypeLabel(request.requestType),
         formatTime12Hour(entry.startTime), formatTime12Hour(entry.endTime), entry.plannedHours,
         entry.verificationStatus === "Pending" ? "Not yet marked" : entry.verificationStatus, request.reason]);
     }

@@ -17,6 +17,7 @@ import {
   losAngelesDate,
   shiftHasEnded
 } from "@/src/lib/app-time";
+import { isExtraHours, priorYearSplitLabel } from "@/src/lib/pto";
 import { IconEdit } from "./icons";
 import { RequestForm } from "./request-form";
 
@@ -91,7 +92,20 @@ export function AdminRequestCard({ request, profiles, viewerId, now, ptoRemainin
       <div>
         <strong title={employeeName}>{employeeName}</strong>
         {employeeEmail ? <span title={employeeEmail}>{employeeEmail}</span> : null}
-        <span>{request.requestType} · {request.totalRequestedHours}h requested · {request.totalMakeupHours}h make-up planned</span>
+        {isExtraHours(request.requestType) ? (
+          <span>
+            Extra hours · {request.totalMakeupHours}h planned
+            {request.status === "Approved"
+              ? ` · ${Number(request.makeupEntries.filter((entry) => entry.verificationStatus === "Worked").reduce((total, entry) => total + entry.plannedHours, 0).toFixed(2))}h worked and added to PTO`
+              : ""}
+          </span>
+        ) : (
+          <span>
+            {request.requestType} · {request.totalRequestedHours}h requested
+            {request.totalMakeupHours ? ` · ${request.totalMakeupHours}h make-up planned` : ""}
+            {priorYearSplitLabel(request) ? ` · ${priorYearSplitLabel(request)}` : ""}
+          </span>
+        )}
         {request.segments.length ? (
           <div className="requested-time-list" aria-label="Requested time off">
             {request.segments.map((segment) => (
@@ -102,6 +116,7 @@ export function AdminRequestCard({ request, profiles, viewerId, now, ptoRemainin
           </div>
         ) : null}
         {request.reason ? <p className="request-reason" title={request.reason}>{request.reason}</p> : null}
+        {request.workNote ? <p className="request-reason" title={request.workNote}>Working on: {request.workNote}</p> : null}
         {request.approverComment ? <p className="decision-note"><strong>Note:</strong> {request.approverComment}</p> : null}
       </div>
       <div className="pill-row">
@@ -153,7 +168,7 @@ export function AdminRequestCard({ request, profiles, viewerId, now, ptoRemainin
       <footer className="request-card-footer">
         {request.status === "Pending" && !isOwnRequest ? <DecisionControls requestId={request.id} /> : null}
         {isOwnRequest && (request.status === "Pending" || request.makeupEntries.some((entry) => entry.verificationStatus === "Pending")) ? (
-          <p className="form-hint">This is your own request, so another admin needs to approve it and mark its make-up shifts.</p>
+          <p className="form-hint">This is your own request, so another admin needs to approve it and mark its shifts.</p>
         ) : null}
         <div className="request-card-footer-actions">
           {canAdminEdit(request) ? (

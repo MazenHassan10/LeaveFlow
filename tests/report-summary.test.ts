@@ -26,7 +26,7 @@ function R(emp: UserProfile, status: TimeOffRequest["status"], type: TimeOffRequ
 
 const snapshot = {
   profiles: [adam, moI, moO, boss],
-  balances: { adam: { employeeId: "adam", calendarYear: 2026, annualAllowanceHours: 48, usedHours: 4, remainingHours: 44, expiresOn: "2026-12-31" } },
+  balances: { adam: { employeeId: "adam", calendarYear: 2026, annualAllowanceHours: 48, earnedHours: 0, usedHours: 4, remainingHours: 44, expiresOn: "2026-12-31" } },
   requests: [
     R(adam, "Approved", "Additional Time Off", "2026-11-05", ["09:00", "17:00"], [
       ["2026-11-02", "08:00", "10:00", "Pending"],   // past, still pending -> to mark
@@ -59,13 +59,13 @@ assert.equal(rows.some((row) => row.profile.id === "boss"), false, "admins witho
 
 assert.deepEqual(totals, {
   offHours: 20, ptoHours: 12, otherOffHours: 8, peopleOff: 2,
-  makeupPlannedHours: 8, makeupWorkedHours: 3, makeupCount: 4, notWorkedCount: 1, toMark: 1,
+  makeupPlannedHours: 8, makeupWorkedHours: 3, makeupCount: 4, notWorkedCount: 1, earnedHours: 0, toMark: 1,
 });
 
 // The CSV export reads the same numbers.
 const csv = buildSummaryRows(snapshot, "2026-11");
 const adamCsv = csv.find((row) => row[0] === "Adam Masrawy")!;
-assert.deepEqual(adamCsv.slice(4), [4, 8, 0, 12, 8, 3, 1, 4, 44]);
+assert.deepEqual(adamCsv.slice(4), [4, 8, 0, 12, 8, 3, 1, 4, 44, 0, 0, 0, 0, 0]);
 
 // One person.
 const onlyMo = buildMonthSummary(snapshot, "2026-11", { personId: "mo-i", today });

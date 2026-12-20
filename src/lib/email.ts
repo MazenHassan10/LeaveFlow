@@ -1,6 +1,17 @@
 import { formatTimeRange12Hour, formatWeekdayDateLabel } from "./app-time";
 import type { ReportCalendarEvent } from "./report-calendar";
 import type { TimeOffRequest, UserProfile } from "./app-data";
+import { isExtraHours, priorYearSplitLabel, requestTypeLabel, shiftKindLabel } from "./pto";
+
+// How a request type reads inside a sentence: "a PTO request", "a PTO extra-hours request".
+function typeInSentence(type: string) {
+  return isExtraHours(type) ? "PTO extra-hours" : type;
+}
+
+// "Make-up plan" for the old types, "Extra hours" for hours that earn PTO.
+function shiftSectionTitle(request: TimeOffRequest, suffix = "") {
+  return `${isExtraHours(request.requestType) ? "Extra hours" : "Make-up plan"}${suffix}`;
+}
 
 type EmailMessage = {
   to: string[];
@@ -207,7 +218,7 @@ function renderEmailLayout({
             </tr>
             <tr>
               <td align="center" style="padding:16px 10px 0;color:#697386;font-size:12px;line-height:1.5;">
-                LeaveFlow keeps PTO, approvals, and make-up work in one place.
+                LeaveFlow keeps PTO, approvals, and extra hours in one place.
               </td>
             </tr>
           </table>
@@ -319,15 +330,14 @@ export function buildNewRequestEmail(
   if (!to.length) return null;
   const copy = REQUEST_EMAIL_COPY[kind];
   const reviewUrl = appUrl("/admin");
+  const extra = isExtraHours(request.requestType);
   const text = [
     copy.lead(employee.fullName, employee.email),
     "",
-    `Request type: ${request.requestType}`,
-    `Requested time:`,
-    requestTimeSummary(request),
-    `Requested hours: ${request.totalRequestedHours}`,
-    `Make-up hours: ${request.totalMakeupHours}`,
-    `Make-up plan:`,
+    `Request type: ${requestTypeLabel(request.requestType)}`,
+    ...(extra ? [] : [`Requested time:`, requestTimeSummary(request), `Requested hours: ${request.totalRequestedHours}`]),
+    `${shiftKindLabel(request.requestType)} hours: ${request.totalMakeupHours}`,
+    `${shiftSectionTitle(request)}:`,
     makeupSummary(request),
     request.reason ? `Reason: ${request.reason}` : "Reason: None provided",
     "",
@@ -336,10 +346,14 @@ export function buildNewRequestEmail(
   const html = renderEmailLayout({
     eyebrow: kind === "cancelled" ? "For your records" : "Admin review",
     title: copy.title,
-    intro: copy.intro(employee.fullName, request.requestType),
-    badge: request.requestType,
+    intro: copy.intro(employee.fullName, typeInSentence(request.requestType)),
+    badge: requestTypeLabel(request.requestType),
     body: [
-      renderMetricCards([
+      renderMetricCards(extra ? [
+        { label: "Extra hours", value: `${request.totalMakeupHours}h` },
+        { label: "PTO if worked", value: `+${request.totalMakeupHours}h` },
+        { label: "Shifts", value: request.makeupEntries.length },
+      ] : [
         { label: "Requested", value: `${request.totalRequestedHours}h` },
         { label: "Make-up", value: `${request.totalMakeupHours}h` },
         { label: "Segments", value: request.segments.length },
@@ -349,15 +363,20 @@ export function buildNewRequestEmail(
         ["Email", employee.email],
         ["Role", employee.role],
       ])),
-      renderSection("Request details", renderDetailsTable([
+      renderSection("Request details", renderDetailsTable(extra ? [
+        ["Request type", requestTypeLabel(request.requestType)],
+        ["Extra hours", `${request.totalMakeupHours}h`],
+      ] : [
         ["Request type", request.requestType],
         ["Requested hours", `${request.totalRequestedHours}h`],
         ["Make-up hours", `${request.totalMakeupHours}h`],
         ["Late notice", request.isLateNotice ? "Yes" : "No"],
+        ...(priorYearSplitLabel(request) ? [["Charged to", priorYearSplitLabel(request)!] as [string, string]] : []),
       ])),
-      renderSection("Requested time", requestedTimeTable(request)),
-      renderSection("Make-up plan", makeupPlanTable(request)),
+      extra ? "" : renderSection("Requested time", requestedTimeTable(request)),
+      renderSection(shiftSectionTitle(request), makeupPlanTable(request)),
       renderSection("Reason", renderReason(request.reason)),
+      request.workNote ? renderSection("Working on", renderReason(request.workNote)) : "",
       renderCta(copy.cta, reviewUrl),
     ].join(""),
   });
@@ -377,14 +396,15 @@ export function buildRequestDecisionEmail(employee: UserProfile, request: TimeOf
   const noteHeading = `Note from ${approverName || "your admin"}`;
   const employeeUrl = appUrl("/employee");
   const approved = request.status === "Approved";
+  const extra = isExtraHours(request.requestType);
   const title = approved ? "Request approved" : request.status === "Rejected" ? "Request rejected" : `Request ${status}`;
   const text = [
     `Your LeaveFlow request was ${status}.`,
     "",
-    `Request type: ${request.requestType}`,
-    `Requested time:`,
-    requestTimeSummary(request),
-    `Requested hours: ${request.totalRequestedHours}`,
+    `Request type: ${requestTypeLabel(request.requestType)}`,
+    ...(extra
+      ? [`Extra hours:`, makeupSummary(request), ...(approved ? ["Hours you already worked are now in your PTO; later shifts are added once an admin marks them worked."] : [])]
+      : [`Requested time:`, requestTimeSummary(request), `Requested hours: ${request.totalRequestedHours}`]),
     `Decided by: ${decidedBy}`,
     ...(note ? ["", `${noteHeading}:`, note] : []),
     "",
@@ -395,25 +415,32 @@ export function buildRequestDecisionEmail(employee: UserProfile, request: TimeOf
     title,
     greeting: `Hi ${employee.fullName},`,
     intro: approved
-      ? `Your ${request.requestType} request has been approved.`
-      : `Your ${request.requestType} request has been ${status}.`,
+      ? `Your ${typeInSentence(request.requestType)} request has been approved.${extra ? " Hours you already worked are now in your PTO; later shifts are added once an admin marks them worked." : ""}`
+      : `Your ${typeInSentence(request.requestType)} request has been ${status}.`,
     badge: request.status,
     badgeTone: approved ? "success" : request.status === "Rejected" ? "danger" : "info",
     body: [
-      renderMetricCards([
+      renderMetricCards(extra ? [
+        { label: "Extra hours", value: `${request.totalMakeupHours}h` },
+        { label: "Status", value: request.status },
+      ] : [
         { label: "Requested", value: `${request.totalRequestedHours}h` },
         { label: "Make-up", value: `${request.totalMakeupHours}h` },
         { label: "Status", value: request.status },
       ]),
-      renderSection("Request summary", renderDetailsTable([
+      renderSection("Request summary", renderDetailsTable(extra ? [
+        ["Request type", requestTypeLabel(request.requestType)],
+        ["Extra hours", `${request.totalMakeupHours}h`],
+        ["Decided by", decidedBy],
+      ] : [
         ["Request type", request.requestType],
         ["Requested hours", `${request.totalRequestedHours}h`],
         ["Make-up hours", `${request.totalMakeupHours}h`],
         ["Decided by", decidedBy],
       ])),
       note ? renderSection(noteHeading, renderReason(note)) : "",
-      renderSection("Requested time", requestedTimeTable(request)),
-      request.makeupEntries.length ? renderSection("Make-up plan", makeupPlanTable(request)) : "",
+      extra ? "" : renderSection("Requested time", requestedTimeTable(request)),
+      request.makeupEntries.length ? renderSection(shiftSectionTitle(request), makeupPlanTable(request)) : "",
       renderCta("View my requests", employeeUrl),
     ].join(""),
   });
@@ -452,10 +479,11 @@ function makeupLine(request: TimeOffRequest) {
 // Only the parts that actually changed, as [what, before, after].
 export function requestChanges(before: TimeOffRequest, after: TimeOffRequest) {
   const rows: Array<{ label: string; before: string; after: string }> = [
-    { label: "Type", before: before.requestType, after: after.requestType },
+    { label: "Type", before: requestTypeLabel(before.requestType), after: requestTypeLabel(after.requestType) },
     { label: "Time off", before: timeOffLine(before), after: timeOffLine(after) },
-    { label: "Make-up shifts", before: makeupLine(before), after: makeupLine(after) },
+    { label: isExtraHours(after.requestType) ? "Extra-hours shifts" : "Make-up shifts", before: makeupLine(before), after: makeupLine(after) },
     { label: "Reason", before: before.reason?.trim() || "None", after: after.reason?.trim() || "None" },
+    { label: "Working on", before: before.workNote?.trim() || "None", after: after.workNote?.trim() || "None" },
   ];
   return rows.filter((row) => row.before !== row.after);
 }
@@ -471,11 +499,12 @@ export function buildRequestChangedEmail(recipients: UserProfile[], input: Reque
   const forEmployee = audience === "employee";
   const url = appUrl(forEmployee ? "/employee" : "/admin");
   const intro = forEmployee
-    ? `${editor.fullName} updated your ${after.requestType} request. ${statusLine}`
-    : `${editor.fullName} updated their own ${approved ? "approved" : "pending"} ${after.requestType} request.`;
+    ? `${editor.fullName} updated your ${typeInSentence(after.requestType)} request. ${statusLine}`
+    : `${editor.fullName} updated their own ${approved ? "approved" : "pending"} ${typeInSentence(after.requestType)} request.`;
+  const what = isExtraHours(after.requestType) ? "extra-hours" : "time-off";
   const subject = forEmployee
-    ? "Your time-off request was updated"
-    : `${editor.fullName} updated their own time-off request`;
+    ? `Your ${what} request was updated`
+    : `${editor.fullName} updated their own ${what} request`;
 
   const text = [
     intro,
@@ -506,8 +535,8 @@ export function buildRequestChangedEmail(recipients: UserProfile[], input: Reque
         "No details changed."
       )),
       note ? renderSection(`Note from ${editor.fullName}`, renderReason(note)) : "",
-      renderSection("Time off now", requestedTimeTable(after)),
-      after.makeupEntries.length ? renderSection("Make-up plan now", makeupPlanTable(after)) : "",
+      isExtraHours(after.requestType) ? "" : renderSection("Time off now", requestedTimeTable(after)),
+      after.makeupEntries.length ? renderSection(shiftSectionTitle(after, " now"), makeupPlanTable(after)) : "",
       renderCta(forEmployee ? "View my requests" : "Open admin dashboard", url),
     ].join(""),
   });
@@ -557,7 +586,7 @@ function reminderWhen(date: string, daysAhead: number) {
 }
 
 function eventTypeLabel(event: ReportCalendarEvent) {
-  return event.type === "off" ? "Off" : "Make-up";
+  return event.type === "off" ? "Off" : shiftKindLabel(event.requestType);
 }
 
 export function buildAdminReminderEmail(admin: UserProfile, date: string, events: ReportCalendarEvent[], daysAhead = 1): EmailMessage {
@@ -618,9 +647,11 @@ export function buildEmployeeReminderEmail(
   daysAhead = 1
 ): EmailMessage {
   const when = reminderWhen(date, daysAhead);
-  const hasMakeup = events.some((event) => event.type === "makeup");
+  const hasExtra = events.some((event) => event.type === "makeup" && isExtraHours(event.requestType));
+  const hasMakeup = events.some((event) => event.type === "makeup" && !isExtraHours(event.requestType));
   const hasOff = events.some((event) => event.type === "off");
-  const what = hasMakeup && hasOff ? "time off and make-up work" : hasMakeup ? "make-up work" : "time off";
+  const what = [hasOff ? "time off" : "", hasMakeup ? "make-up work" : "", hasExtra ? "extra hours" : ""]
+    .filter(Boolean).join(" and ") || "time off";
   const employeeUrl = appUrl("/employee");
   const eventLines = events.map((event) =>
     `- ${eventTypeLabel(event)}: ${formatTimeRange12Hour(event.startTime, event.endTime)} PT (${event.hours}h)`
@@ -636,7 +667,7 @@ export function buildEmployeeReminderEmail(
   ].join("\n");
   const html = renderEmailLayout({
     eyebrow: daysAhead === 1 ? "Tomorrow" : `In ${daysAhead} days`,
-    title: hasMakeup ? "Make-up shift reminder" : "Time off reminder",
+    title: hasMakeup ? "Make-up shift reminder" : hasExtra ? "Extra hours reminder" : "Time off reminder",
     greeting: `Hi ${employee.name},`,
     intro: `You have approved ${what} on ${formatWeekdayDateLabel(date)}. Times are Pacific Time.`,
     badge: `${events.length} item${events.length === 1 ? "" : "s"}`,

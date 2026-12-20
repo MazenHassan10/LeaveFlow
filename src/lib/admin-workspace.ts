@@ -1,6 +1,7 @@
 import type { AppSnapshot, MakeupEntry, TimeOffRequest, UserProfile } from "./app-data";
 import { addCivilDays, shiftHasEnded } from "./app-time";
 import { requestEventDates } from "./approval-groups";
+import { isExtraHours } from "./pto";
 import { monthLabel } from "./report-calendar";
 
 // One filter bar narrows everything on the admin dashboard: the attention cards,
@@ -53,6 +54,8 @@ export type RequestGroup = {
   requests: TimeOffRequest[];
   offHours: number;
   makeupHours: number;
+  // Hours of extra work asked for (these earn PTO, they don't repay time off).
+  extraHours: number;
 };
 
 function roundHours(value: number) {
@@ -67,11 +70,12 @@ export function groupByPersonAndReason(requests: TimeOffRequest[], profiles: Use
     const reason = request.reason.trim();
     const key = `${request.employeeId}|${reason.toLowerCase()}`;
     const group = groups.get(key) ?? {
-      key, employee: byId.get(request.employeeId), reason, requests: [], offHours: 0, makeupHours: 0
+      key, employee: byId.get(request.employeeId), reason, requests: [], offHours: 0, makeupHours: 0, extraHours: 0
     };
     group.requests.push(request);
     group.offHours = roundHours(group.offHours + request.totalRequestedHours);
-    group.makeupHours = roundHours(group.makeupHours + request.totalMakeupHours);
+    if (isExtraHours(request.requestType)) group.extraHours = roundHours(group.extraHours + request.totalMakeupHours);
+    else group.makeupHours = roundHours(group.makeupHours + request.totalMakeupHours);
     groups.set(key, group);
   }
   return [...groups.values()];

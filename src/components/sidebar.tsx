@@ -45,7 +45,7 @@ export function Sidebar({
           <span><LeaveFlowLogo /></span>
           <div className="sidebar-label">
             <strong>LeaveFlow</strong>
-            <small>Hours, approvals, make-up work</small>
+            <small>Hours, approvals, extra hours</small>
           </div>
         </div>
         <button

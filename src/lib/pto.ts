@@ -14,7 +14,32 @@ export function roleTracksPto(role: AppRole) {
   return role === "Employee" || role === "Manager";
 }
 export type RequestStatus = "Pending" | "Approved" | "Rejected" | "Cancelled";
-export type RequestType = "PTO" | "Additional Time Off" | "Emergency/Exception";
+// "Extra Hours": approved extra work that, once marked worked, is added to the person's PTO for that year.
+// "Additional Time Off" and "Emergency/Exception" are the old make-up-afterwards types; they end with 2026.
+export type RequestType = "PTO" | "Extra Hours" | "Additional Time Off" | "Emergency/Exception";
+export const REQUEST_TYPES: RequestType[] = ["PTO", "Extra Hours", "Additional Time Off", "Emergency/Exception"];
+
+// The PTO-only policy: from this date, time off is PTO only and extra hours can be earned.
+export const NEW_POLICY_START = "2027-01-01";
+// Make-up hours agreed under the old rules must be finished by this date.
+export const LEGACY_MAKEUP_DEADLINE = "2027-01-31";
+
+export function isExtraHours(type: RequestType | string) {
+  return type === "Extra Hours";
+}
+
+export function isLegacyRequestType(type: RequestType | string) {
+  return type === "Additional Time Off" || type === "Emergency/Exception";
+}
+
+export function requestTypeLabel(type: RequestType | string) {
+  return isExtraHours(type) ? "Extra hours" : type;
+}
+
+// What the shifts attached to a request are called: extra hours earn PTO, make-up repays time off.
+export function shiftKindLabel(type: RequestType | string) {
+  return isExtraHours(type) ? "Extra hours" : "Make-up";
+}
 export type MakeupStatus = "Pending" | "Worked" | "Not Worked";
 
 export function calculateHours(startTime: string, endTime: string) {
@@ -34,6 +59,22 @@ export function daysBetween(todayISO: string, targetISO: string) {
 
 export function isLateNotice(todayISO: string, firstDate: string) {
   return daysBetween(todayISO, firstDate) < ADVANCE_NOTICE_DAYS;
+}
+
+// A January day off can be paid from last year's leftover hours (allowance and earned), as long as
+// it was requested before that year ended. `submittedISO` is the Pacific date the request was made.
+export function canUsePriorYear(segmentDate: string, submittedISO: string) {
+  return segmentDate.slice(5, 7) === "01" && Number(submittedISO.slice(0, 4)) < Number(segmentDate.slice(0, 4));
+}
+
+// "6h from 2026 + 2h from 2027" for a January day off that uses last year's hours; null otherwise.
+export function priorYearSplitLabel(request: { priorYearHours?: number; totalRequestedHours: number; segments: Array<{ date: string }> }) {
+  const prior = request.priorYearHours ?? 0;
+  const date = request.segments[0]?.date;
+  if (!prior || !date) return null;
+  const year = Number(date.slice(0, 4));
+  const rest = Number((request.totalRequestedHours - prior).toFixed(2));
+  return rest > 0 ? `${prior}h from ${year - 1} + ${rest}h from ${year}` : `${prior}h from ${year - 1}`;
 }
 
 export function roleForEmail(email: string) {

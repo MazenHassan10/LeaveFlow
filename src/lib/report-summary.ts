@@ -1,5 +1,5 @@
 import type { AppSnapshot, MakeupEntry, PtoBalance, TimeOffRequest, UserProfile } from "./app-data";
-import { roleTracksPto } from "./pto";
+import { isExtraHours, roleTracksPto } from "./pto";
 
 // One month of approved time, per person. The Reports page and the payroll CSV both read this,
 // so the numbers on screen and in the export always match.
@@ -36,13 +36,19 @@ export type MonthPersonRow = {
   additionalHours: number;
   emergencyHours: number;
   offHours: number;
+  // Every approved shift in the month: extra hours (which earn PTO) and old make-up shifts together.
   makeupPlannedHours: number;
   makeupWorkedHours: number;
   makeupNotWorkedHours: number;
   makeupPendingHours: number;
   makeupCount: number;
   notWorkedCount: number;
-  // Pending make-up shifts whose date has arrived: an admin should mark them.
+  // The extra-hours part of the numbers above. Worked extra hours are PTO earned.
+  extraPlannedHours: number;
+  extraWorkedHours: number;
+  extraNotWorkedHours: number;
+  extraPendingHours: number;
+  // Pending shifts whose date has arrived: an admin should mark them.
   toMark: number;
   // Current-year balance, only for roles whose PTO is tracked.
   balance: PtoBalance | null;
@@ -59,6 +65,8 @@ export type MonthTotals = {
   makeupWorkedHours: number;
   makeupCount: number;
   notWorkedCount: number;
+  // PTO earned in the month: extra hours marked worked.
+  earnedHours: number;
   toMark: number;
 };
 
@@ -78,7 +86,8 @@ export function buildMonthSummary(snapshot: AppSnapshot, month: string, options:
         .flatMap((request) => request.makeupEntries.map((entry) => ({ request, entry })))
         .filter(({ entry }) => inMonth(entry.date, month))
         .sort((left, right) => `${left.entry.date}${left.entry.startTime}`.localeCompare(`${right.entry.date}${right.entry.startTime}`));
-      const makeupHours = (status?: string) => roundHours(makeups
+      const makeupHours = (status?: string, extraOnly = false) => roundHours(makeups
+        .filter(({ request }) => !extraOnly || isExtraHours(request.requestType))
         .filter(({ entry }) => !status || entry.verificationStatus === status)
         .reduce((total, { entry }) => total + entry.plannedHours, 0));
       const ptoHours = offHours("PTO");
@@ -96,6 +105,10 @@ export function buildMonthSummary(snapshot: AppSnapshot, month: string, options:
         makeupNotWorkedHours: makeupHours("Not Worked"),
         makeupPendingHours: makeupHours("Pending"),
         makeupCount: makeups.length,
+        extraPlannedHours: makeupHours(undefined, true),
+        extraWorkedHours: makeupHours("Worked", true),
+        extraNotWorkedHours: makeupHours("Not Worked", true),
+        extraPendingHours: makeupHours("Pending", true),
         notWorkedCount: makeups.filter(({ entry }) => entry.verificationStatus === "Not Worked").length,
         toMark: today ? makeups.filter(({ entry }) => entry.verificationStatus === "Pending" && entry.date <= today).length : 0,
         balance: balance && roleTracksPto(profile.role) ? balance : null,
@@ -114,6 +127,7 @@ export function buildMonthSummary(snapshot: AppSnapshot, month: string, options:
     makeupWorkedHours: sum((row) => row.makeupWorkedHours),
     makeupCount: sum((row) => row.makeupCount),
     notWorkedCount: sum((row) => row.notWorkedCount),
+    earnedHours: sum((row) => row.extraWorkedHours),
     toMark: sum((row) => row.toMark),
   };
   return { rows, totals };

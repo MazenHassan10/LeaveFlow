@@ -89,11 +89,13 @@ await setRequestStatus(admin, exam.id, "Approved");
 await assert.rejects(() => updatePendingRequest(alice, exam.id, form("PTO", "x", "2026-12-15", "09:00", "10:00")), /Only pending requests can be edited/);
 await assert.rejects(() => cancelRequest(alice, exam.id), /Only pending requests can be cancelled/);
 
-// PTO balance applies to edits too.
+// Employees are never refused for the balance: it is checked when an admin approves.
 await updatePtoAllowance(admin, bob.id, 4);
 await createTimeOffRequest(bob, form("PTO", "bob pto", "2026-12-03", "09:00", "11:00"));
 const bobPtoId = (await byReason("bob pto")).id;
-await assert.rejects(() => updatePendingRequest(bob, bobPtoId, form("PTO", "bob pto", "2026-12-03", "09:00", "17:00")), /needs 8h of PTO but only 4h is left/);
+await updatePendingRequest(bob, bobPtoId, form("PTO", "bob pto", "2026-12-03", "09:00", "17:00"));
+await assert.rejects(() => setRequestStatus(admin, bobPtoId, "Approved"), /needs 8h of PTO but only 4h is left/);
+await updatePendingRequest(bob, bobPtoId, form("PTO", "bob pto", "2026-12-03", "09:00", "11:00"));
 
 // --- Grouping and the Upcoming list ---
 const snapshot = await getSnapshot();

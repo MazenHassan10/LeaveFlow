@@ -1,6 +1,6 @@
 import type { AppSnapshot, UserProfile } from "@/src/lib/app-data";
 import { losAngelesDate, losAngelesYear } from "@/src/lib/app-time";
-import { buildUpcomingEvents, groupEmployeeRequests } from "@/src/lib/employee-schedule";
+import { buildUpcomingEvents, groupEmployeeRequests, plannedExtraHours } from "@/src/lib/employee-schedule";
 import { PTO_ALLOWANCE_HOURS } from "@/src/lib/pto";
 import { PageHeader } from "./page-header";
 import { RequestForm } from "./request-form";
@@ -26,6 +26,7 @@ export function EmployeePortal({
     employeeId: profile.id,
     calendarYear,
     annualAllowanceHours: PTO_ALLOWANCE_HOURS,
+    earnedHours: 0,
     usedHours: 0,
     remainingHours: PTO_ALLOWANCE_HOURS,
     expiresOn: `${calendarYear}-12-31`,
@@ -45,15 +46,26 @@ export function EmployeePortal({
       />
       {justUpdated ? <p className="notice success">Request updated. Admins have been notified.</p> : null}
       <div className="grid two">
-        <RequestForm key={editRequest?.id ?? "new"} ptoRemaining={balance.remainingHours} editRequest={editRequest} />
+        <RequestForm
+          key={editRequest?.id ?? "new"}
+          ptoRemaining={balance.remainingHours}
+          plannedExtraHours={plannedExtraHours(requests, profile.id, calendarYear)}
+          editRequest={editRequest}
+        />
         <section className="panel">
           <UpcomingSchedule events={buildUpcomingEvents(snapshot, today)} />
           <h2>My balance</h2>
           <BalanceRing
             used={balance.usedHours}
             total={balance.annualAllowanceHours}
+            earned={balance.earnedHours}
             remaining={balance.remainingHours}
           />
+          <p className="form-hint">
+            PTO is the only kind of time off from January 1, 2027. Need more than your balance? Log extra hours
+            and they are added to your PTO for that year once approved and worked. Hours left at the end of the year
+            can still pay for a day off in January, if you request it before December 31.
+          </p>
           <h2>My requests</h2>
           {groups.pending.length ? (
             <>

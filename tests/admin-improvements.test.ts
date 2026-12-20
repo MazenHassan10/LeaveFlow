@@ -106,7 +106,7 @@ const snapshot = {
     { id: "x", authUserId: "x", email: "evil@example.com", fullName: "=HYPERLINK(\"http://bad\")", role: "Employee", status: "Active", protectedOwner: false },
     { id: "o", authUserId: "o", email: "owner@example.com", fullName: "Owner", role: "Admin", status: "Active", protectedOwner: true },
   ],
-  balances: { a: { employeeId: "a", calendarYear: 2026, annualAllowanceHours: 48, usedHours: 4, remainingHours: 44, expiresOn: "2026-12-31" } },
+  balances: { a: { employeeId: "a", calendarYear: 2026, annualAllowanceHours: 48, earnedHours: 0, usedHours: 4, remainingHours: 44, expiresOn: "2026-12-31" } },
   requests: [
     { ...req("pto", "a", "Approved", "2026-11-02", "Dentist, \"quick\""), requestType: "PTO", makeupEntries: [] },
     { ...req("add", "a", "Approved", "2026-11-04", "Midterm", "2026-11-08"),
@@ -123,8 +123,9 @@ snapshot.requests[0].segments[0] = { ...snapshot.requests[0].segments[0], endTim
 
 const summary = buildSummaryRows(snapshot, "2026-11");
 const adam = summary.find((row) => row[0] === "Adam Masrawy")!;
-// PTO 4, Additional 8, Emergency 0, total 12; make-up planned 9 (Dec excluded), worked 8, not worked 0, unmarked 1; PTO left 44
-assert.deepEqual(adam.slice(4), [4, 8, 0, 12, 9, 8, 0, 1, 44]);
+// PTO 4, Additional 8, Emergency 0, total 12; make-up planned 9 (Dec excluded), worked 8, not worked 0, unmarked 1; PTO left 44;
+// then extra hours planned, worked, not worked, unmarked and PTO earned this year: none here.
+assert.deepEqual(adam.slice(4), [4, 8, 0, 12, 9, 8, 0, 1, 44, 0, 0, 0, 0, 0]);
 assert.equal(summary.some((row) => row[0] === "Owner"), false, "owner account excluded");
 
 const detail = buildDetailRows(snapshot, "2026-11");

@@ -6,21 +6,29 @@ import {
   formatTime12Hour,
   formatWeekdayDateLabel,
   losAngelesDate,
+  losAngelesDateTime,
   losAngelesYear,
   shiftHasEnded
 } from "./app-time";
 import { buildReportCalendarEvents } from "./report-calendar";
+import { planConversion, type ConversionPlan, type LegacyRequest } from "./policy-conversion";
 import { sendNewRequestEmail, sendRequestChangedEmail, sendRequestDecisionEmail, sendSignInEmailChangedEmail, type RequestEmailKind } from "./email";
 import {
   AppRole,
+  LEGACY_MAKEUP_DEADLINE,
   MakeupStatus,
+  NEW_POLICY_START,
   ORIGINAL_ADMIN_EMAIL,
   PTO_ALLOWANCE_HOURS,
   ProfileStatus,
+  REQUEST_TYPES,
   RequestStatus,
   RequestType,
   calculateHours,
+  canUsePriorYear,
+  isExtraHours,
   isLateNotice,
+  isLegacyRequestType,
   roleForEmail,
   roleHasAdminAccess,
   roleTracksPto
@@ -40,7 +48,10 @@ export type PtoBalance = {
   employeeId: string;
   calendarYear: number;
   annualAllowanceHours: number;
+  // PTO earned this year from approved extra hours that were marked worked.
+  earnedHours: number;
   usedHours: number;
+  // Allowance + earned - used.
   remainingHours: number;
   expiresOn: string;
 };
@@ -76,6 +87,10 @@ export type TimeOffRequest = {
   totalMakeupHours: number;
   isLateNotice: boolean;
   requiresMakeupPlan: boolean;
+  // January PTO only: how many of its hours come out of the previous year's balance.
+  priorYearHours?: number;
+  // Extra hours only, optional: what the hours are for or what will be worked on.
+  workNote?: string;
   status: RequestStatus;
   approverEmail?: string | null;
   approverComment?: string | null;
@@ -129,6 +144,10 @@ export type RequestPayload = {
   segmentEnd: string;
   requestedHours: number;
   makeupEntries: ParsedMakeupEntry[];
+  // January PTO: take last year's leftover hours first.
+  usePriorYear?: boolean;
+  // Extra hours only, optional.
+  workNote?: string;
 };
 
 export type CreateRequestResult = {
@@ -188,6 +207,7 @@ function mapBalance(row: Record<string, any>): PtoBalance {
     employeeId: row.employee_id,
     calendarYear: row.calendar_year,
     annualAllowanceHours: Number(row.annual_allowance_hours),
+    earnedHours: Number(row.earned_hours ?? 0),
     usedHours: Number(row.used_hours),
     remainingHours: Number(row.remaining_hours),
     expiresOn: formatDateValue(row.expires_on)
@@ -230,6 +250,8 @@ function mapRequest(row: Record<string, any>, segments: TimeOffSegment[], makeup
     totalMakeupHours: Number(row.total_makeup_hours),
     isLateNotice: row.is_late_notice,
     requiresMakeupPlan: row.requires_makeup_plan,
+    priorYearHours: Number(row.prior_year_hours ?? 0),
+    workNote: row.work_note || "",
     status: row.status,
     approverEmail: row.approver_email,
     approverComment: row.approver_comment,
@@ -266,6 +288,7 @@ function mapRequestRows(
 }
 
 function cloneMemorySnapshot(filter?: { employeeId?: string; includeAudit?: boolean }): AppSnapshot {
+  for (const balance of Object.values(memory.balances)) recalculateMemoryPtoBalance(balance.employeeId, balance.calendarYear);
   const snapshot = structuredClone(memory);
   if (!filter?.employeeId) {
     if (filter?.includeAudit === false) snapshot.auditEvents = [];
@@ -328,8 +351,8 @@ export async function getAuditEventsForMonth(month: string, limit = 1000): Promi
 }
 
 // "Thu, Nov 12" (or "Thu, Nov 12 + 1 more") and the person, for audit details.
-function requestAuditSubject(request: Pick<TimeOffRequest, "segments">, employeeName?: string): AuditMetadata {
-  const dates = request.segments.map((segment) => segment.date).sort();
+function requestAuditSubject(request: Pick<TimeOffRequest, "segments" | "makeupEntries">, employeeName?: string): AuditMetadata {
+  const dates = (request.segments.length ? request.segments : request.makeupEntries).map((block) => block.date).sort();
   return {
     employee: employeeName ?? null,
     date: dates[0] ?? null,
@@ -337,11 +360,27 @@ function requestAuditSubject(request: Pick<TimeOffRequest, "segments">, employee
   };
 }
 
-function scheduleText(request: Pick<TimeOffRequest, "segments">) {
-  return request.segments
-    .map((segment) => `${segment.date} ${segment.startTime}-${segment.endTime}`)
+function scheduleText(request: Pick<TimeOffRequest, "segments" | "makeupEntries">) {
+  // Extra-hours requests have no time off; their schedule is the shifts themselves.
+  const blocks = request.segments.length ? request.segments : request.makeupEntries;
+  return blocks
+    .map((block) => `${block.date} ${block.startTime}-${block.endTime}`)
     .join(", ");
 }
+
+// PTO earned in a year: approved extra hours marked worked, counted in the year they were worked.
+const EARNED_HOURS_SQL = `coalesce((
+  select sum(m.planned_hours)
+  from makeup_plan_entries m
+  join time_off_requests r on r.id = m.request_id
+  where r.employee_id = b.employee_id and r.request_type = 'Extra Hours' and r.status = 'Approved'
+    and m.verification_status = 'Worked'
+    and extract(year from m.makeup_date)::int = b.calendar_year
+), 0)`;
+
+const BALANCE_SELECT = `select b.*, ${EARNED_HOURS_SQL} as earned_hours,
+  (b.annual_allowance_hours + ${EARNED_HOURS_SQL} - b.used_hours) as remaining_hours
+  from pto_balances b`;
 
 export async function ensureProfile(user: AuthUser): Promise<UserProfile> {
   const email = user.email.toLowerCase();
@@ -395,7 +434,7 @@ export async function getSnapshot(): Promise<AppSnapshot> {
 
   const [profiles, balances, requests, segments, makeupEntries, auditEvents] = await Promise.all([
     pool.query("select * from user_profiles order by protected_owner desc, full_name asc"),
-    pool.query("select *, (annual_allowance_hours - used_hours) as remaining_hours from pto_balances where calendar_year = $1", [currentBalanceYear()]),
+    pool.query(`${BALANCE_SELECT} where b.calendar_year = $1`, [currentBalanceYear()]),
     pool.query("select * from time_off_requests order by submitted_at desc"),
     pool.query("select * from time_off_request_segments order by request_date asc, start_time asc"),
     pool.query("select * from makeup_plan_entries order by makeup_date asc, start_time asc"),
@@ -420,7 +459,7 @@ export async function getEmployeeSnapshot(employeeId: string): Promise<AppSnapsh
 
   const [profile, balance, requests, segments, makeupEntries] = await Promise.all([
     pool.query("select * from user_profiles where id = $1", [employeeId]),
-    pool.query("select *, (annual_allowance_hours - used_hours) as remaining_hours from pto_balances where employee_id = $1 and calendar_year = $2", [employeeId, currentBalanceYear()]),
+    pool.query(`${BALANCE_SELECT} where b.employee_id = $1 and b.calendar_year = $2`, [employeeId, currentBalanceYear()]),
     pool.query("select * from time_off_requests where employee_id = $1 order by submitted_at desc", [employeeId]),
     pool.query(
       `select s.*
@@ -462,7 +501,7 @@ export async function getAdminSnapshot() {
 
   const [profiles, balances, requests, segments, makeupEntries] = await Promise.all([
     pool.query("select * from user_profiles order by protected_owner desc, full_name asc"),
-    pool.query("select *, (annual_allowance_hours - used_hours) as remaining_hours from pto_balances where calendar_year = $1", [currentBalanceYear()]),
+    pool.query(`${BALANCE_SELECT} where b.calendar_year = $1`, [currentBalanceYear()]),
     pool.query("select * from time_off_requests order by submitted_at desc"),
     pool.query("select * from time_off_request_segments order by request_date asc, start_time asc"),
     pool.query("select * from makeup_plan_entries order by makeup_date asc, start_time asc")
@@ -672,14 +711,15 @@ function makeupEntriesMatch(left: ParsedMakeupEntry[], right: ParsedMakeupEntry[
 
 function memoryRequestMatchesPayload(request: TimeOffRequest, payload: RequestPayload) {
   const segment = request.segments[0];
-  if (!segment || request.status === "Cancelled") return false;
+  const extra = isExtraHours(payload.requestType);
+  if ((!segment && !extra) || request.status === "Cancelled") return false;
 
   return request.requestType === payload.requestType
     && normalizeReason(request.reason) === payload.reason
-    && segment.date === payload.segmentDate
-    && segment.startTime === payload.segmentStart
-    && segment.endTime === payload.segmentEnd
-    && segment.requestedHours === payload.requestedHours
+    && (extra || (segment.date === payload.segmentDate
+      && segment.startTime === payload.segmentStart
+      && segment.endTime === payload.segmentEnd
+      && segment.requestedHours === payload.requestedHours))
     && makeupEntriesMatch(request.makeupEntries.map((entry) => ({
       date: entry.date,
       startTime: entry.startTime,
@@ -689,7 +729,16 @@ function memoryRequestMatchesPayload(request: TimeOffRequest, payload: RequestPa
 }
 
 async function hasDuplicateRequest(client: Pick<Pool, "query">, employeeId: string, payload: RequestPayload, excludeRequestId?: string) {
-  const candidates = await client.query(
+  const candidates = isExtraHours(payload.requestType) ? await client.query(
+    `select r.id
+     from time_off_requests r
+     where r.employee_id = $1
+       and r.request_type = $2
+       and coalesce(trim(r.reason), '') = $3
+       and r.status <> 'Cancelled'
+       and ($4::uuid is null or r.id <> $4::uuid)`,
+    [employeeId, payload.requestType, payload.reason, excludeRequestId ?? null]
+  ) : await client.query(
     `select r.id
      from time_off_requests r
      join time_off_request_segments s on s.request_id = r.id
@@ -755,6 +804,7 @@ export async function updateProfile(actor: UserProfile, id: string, role: AppRol
         employeeId: id,
         calendarYear,
         annualAllowanceHours: PTO_ALLOWANCE_HOURS,
+        earnedHours: 0,
         usedHours: 0,
         remainingHours: PTO_ALLOWANCE_HOURS,
         expiresOn: yearEnd(calendarYear)
@@ -967,19 +1017,111 @@ async function ensureBalanceRow(db: Queryable, employeeId: string, year: number)
 }
 
 // PTO counts against the year the time off is taken, not the year it was approved.
+// A January day off may be charged partly to the year before (prior_year_hours), so a change to a
+// request can move both its own year and the previous one: both are recalculated.
 async function recalculatePtoUsed(db: Queryable, employeeId: string, year: number) {
+  const approvedPtoIn = (yearSql: string) => `r.employee_id = b.employee_id and r.request_type = 'PTO' and r.status = 'Approved'
+         and exists (select 1 from time_off_request_segments s
+                     where s.request_id = r.id and extract(year from s.request_date)::int = ${yearSql})`;
   await db.query(
-    `update pto_balances
-     set used_hours = coalesce((
+    `update pto_balances b
+     set used_hours = greatest(0, coalesce((
        select sum(s.requested_hours)
        from time_off_request_segments s
        join time_off_requests r on r.id = s.request_id
-       where r.employee_id = $1 and r.request_type = 'PTO' and r.status = 'Approved'
-         and extract(year from s.request_date)::int = $2::int
+       where r.employee_id = b.employee_id and r.request_type = 'PTO' and r.status = 'Approved'
+         and extract(year from s.request_date)::int = b.calendar_year
      ), 0)
-     where employee_id = $1 and calendar_year = $2::int`,
+     - coalesce((select sum(r.prior_year_hours) from time_off_requests r where ${approvedPtoIn("b.calendar_year")}), 0)
+     + coalesce((select sum(r.prior_year_hours) from time_off_requests r where ${approvedPtoIn("b.calendar_year + 1")}), 0))
+     where b.employee_id = $1 and b.calendar_year in ($2::int, $2::int - 1)`,
     [employeeId, year]
   );
+}
+
+// Extra hours asked for in a year that are not marked yet. A January request may count on them when
+// it is submitted; approval only goes through once they are actually worked.
+async function plannedExtraHours(db: Queryable, employeeId: string, year: number) {
+  const result = await db.query(
+    `select coalesce(sum(m.planned_hours), 0)::float as hours
+     from makeup_plan_entries m
+     join time_off_requests r on r.id = m.request_id
+     where r.employee_id = $1 and r.request_type = 'Extra Hours' and r.status in ('Pending', 'Approved')
+       and m.verification_status = 'Pending'
+       and extract(year from m.makeup_date)::int = $2::int`,
+    [employeeId, year]
+  );
+  return Number(result.rows[0]?.hours ?? 0);
+}
+
+type BalanceReader = {
+  remaining: (year: number) => Promise<number> | number;
+  planned: (year: number) => Promise<number> | number;
+};
+
+function dbBalanceReader(db: Queryable, employeeId: string): BalanceReader {
+  return {
+    remaining: (year) => remainingPto(db, employeeId, year),
+    planned: (year) => plannedExtraHours(db, employeeId, year),
+  };
+}
+
+function memoryBalanceReader(employeeId: string): BalanceReader {
+  return {
+    remaining: (year) => memoryRemainingPto(employeeId, year),
+    planned: (year) => memoryPlannedExtraHours(employeeId, year),
+  };
+}
+
+// Hours an approved PTO request already holds, so editing it doesn't count them twice.
+type OwnPtoHours = { year: number; hours: number; prior: number };
+
+function ownPtoHours(request: TimeOffRequest): OwnPtoHours | undefined {
+  const date = request.segments[0]?.date;
+  if (request.status !== "Approved" || request.requestType !== "PTO" || !date) return undefined;
+  return { year: yearOf(date), hours: request.totalRequestedHours, prior: request.priorYearHours ?? 0 };
+}
+
+// Checks a PTO request against the balance and returns how many of its hours come from last year.
+// Last year's hours are only used for a January day off requested before that year ended, and only
+// when the person asked for it; they are taken first and the rest comes from the day's own year.
+async function resolvePriorYearHours(
+  reader: BalanceReader,
+  payload: RequestPayload,
+  submittedDate: string,
+  // enforce: refuse when the hours aren't there. Employees are never refused: they only ask for the
+  // time off, and the balance is checked when an admin approves or edits it.
+  options: { countPlanned: boolean; own?: OwnPtoHours; enforce: boolean }
+) {
+  if (payload.requestType !== "PTO") return 0;
+  const year = payloadYear(payload);
+  const { own } = options;
+  const credit = (target: number) => own
+    ? (own.year === target ? own.hours - own.prior : 0) + (own.year - 1 === target ? own.prior : 0)
+    : 0;
+  const available = roundHours(await reader.remaining(year) + credit(year));
+  const wantsPrior = Boolean(payload.usePriorYear) && canUsePriorYear(payload.segmentDate, submittedDate);
+  const priorAvailable = wantsPrior
+    ? roundHours(await reader.remaining(year - 1) + credit(year - 1) + (options.countPlanned ? await reader.planned(year - 1) : 0))
+    : 0;
+  const prior = roundHours(Math.min(payload.requestedHours, Math.max(priorAvailable, 0)));
+  if (options.enforce && roundHours(payload.requestedHours - prior) > available) {
+    throw new Error(prior > 0
+      ? `This needs ${payload.requestedHours}h of PTO but only ${prior}h is left from ${year - 1} and ${Math.max(available, 0)}h for ${year}. ` +
+        "More PTO has to be earned first by working approved extra hours."
+      : insufficientPtoMessage(payload.requestedHours, available, year));
+  }
+  return prior;
+}
+
+// Employees don't choose which year pays for a January day off: last year's hours always go first.
+function employeePayload(payload: RequestPayload): RequestPayload {
+  return { ...payload, usePriorYear: true };
+}
+
+function priorYearNotReadyMessage(prior: number, remaining: number, year: number) {
+  return `This uses ${prior}h from ${year} but only ${Math.max(remaining, 0)}h is there right now. ` +
+    "Planned extra hours have to be worked and marked first.";
 }
 
 async function ptoHoursByYear(db: Queryable, requestId: string) {
@@ -994,15 +1136,26 @@ async function ptoHoursByYear(db: Queryable, requestId: string) {
 async function remainingPto(db: Queryable, employeeId: string, year: number) {
   await ensureBalanceRow(db, employeeId, year);
   const result = await db.query(
-    "select annual_allowance_hours::float as allowance, used_hours::float as used from pto_balances where employee_id = $1 and calendar_year = $2",
+    `select (b.annual_allowance_hours + ${EARNED_HOURS_SQL} - b.used_hours)::float as remaining
+     from pto_balances b where b.employee_id = $1 and b.calendar_year = $2`,
     [employeeId, year]
   );
-  const row = result.rows[0] || { allowance: PTO_ALLOWANCE_HOURS, used: 0 };
-  return Number((row.allowance - row.used).toFixed(2));
+  return Number(Number(result.rows[0]?.remaining ?? PTO_ALLOWANCE_HOURS).toFixed(2));
 }
 
 function insufficientPtoMessage(needed: number, remaining: number, year: number) {
-  return `This needs ${needed}h of PTO but only ${Math.max(remaining, 0)}h is left for ${year}.`;
+  return `This needs ${needed}h of PTO but only ${Math.max(remaining, 0)}h is left for ${year}. ` +
+    "More PTO has to be earned first by working approved extra hours.";
+}
+
+function earnedPtoInUseMessage(year: number) {
+  return `PTO earned from these extra hours has already been used in ${year}. ` +
+    "Change or remove that time off first.";
+}
+
+// Taking earned hours away (un-marking, editing or deleting extra hours) must not leave PTO overdrawn.
+async function assertPtoNotOverdrawn(db: Queryable, employeeId: string, year: number) {
+  if (await remainingPto(db, employeeId, year) < 0) throw new Error(earnedPtoInUseMessage(year));
 }
 
 // Makes sure every active PTO-tracked person has a balance row for the current year.
@@ -1039,6 +1192,7 @@ export async function updatePtoAllowance(actor: UserProfile, employeeId: string,
       employeeId,
       calendarYear,
       annualAllowanceHours: allowance,
+      earnedHours: 0,
       usedHours: 0,
       remainingHours: allowance,
       expiresOn: yearEnd(calendarYear)
@@ -1082,19 +1236,40 @@ function roundHours(value: number) {
 }
 
 // Shared by submit and edit so both enforce the same rules.
-export function parseRequestPayload(formData: FormData): RequestPayload {
+// honorLegacy: an admin fixing a request that already uses one of the old make-up types keeps
+// that type even for 2027 dates, since time off approved before the policy change is honored.
+export function parseRequestPayload(formData: FormData, options: { honorLegacy?: boolean } = {}): RequestPayload {
   const requestType = String(formData.get("requestType")) as RequestType;
+  if (!REQUEST_TYPES.includes(requestType)) throw new Error("Choose a request type.");
   const reason = normalizeReason(String(formData.get("reason") || ""));
-  const segmentDate = String(formData.get("segmentDate"));
-  const segmentStart = String(formData.get("segmentStart"));
-  const segmentEnd = String(formData.get("segmentEnd"));
   const makeupEntries = parseMakeupEntries(formData);
+
+  if (isExtraHours(requestType)) {
+    if (!makeupEntries.length) throw new Error("Add at least one extra-hours shift.");
+    const workNote = String(formData.get("workNote") || "").trim().slice(0, 500);
+    return { requestType, reason, segmentDate: "", segmentStart: "", segmentEnd: "", requestedHours: 0, makeupEntries, usePriorYear: false, workNote };
+  }
+
+  const segmentDate = String(formData.get("segmentDate") || "");
+  const segmentStart = String(formData.get("segmentStart") || "");
+  const segmentEnd = String(formData.get("segmentEnd") || "");
   const requestedHours = calculateHours(segmentStart, segmentEnd);
   const makeupHours = roundHours(makeupEntries.reduce((total, entry) => total + entry.plannedHours, 0));
 
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(segmentDate)) throw new Error("Pick the date of the time off.");
   if (!requestedHours) throw new Error("Requested time must have a valid start and end.");
   if (requestType === "PTO" && makeupEntries.length) {
     throw new Error("PTO requests can't include make-up hours.");
+  }
+  if (isLegacyRequestType(requestType) && !options.honorLegacy) {
+    if (segmentDate >= NEW_POLICY_START) {
+      throw new Error(
+        "From January 1, 2027 time off is PTO only. If you need more PTO, request extra hours and work them first."
+      );
+    }
+    if (makeupEntries.some((entry) => entry.date > LEGACY_MAKEUP_DEADLINE)) {
+      throw new Error("Make-up hours must be finished by January 31, 2027.");
+    }
   }
   if (requestType !== "PTO") {
     if (!makeupHours) throw new Error("Additional time off requires a make-up plan.");
@@ -1105,7 +1280,8 @@ export function parseRequestPayload(formData: FormData): RequestPayload {
       );
     }
   }
-  return { requestType, reason, segmentDate, segmentStart, segmentEnd, requestedHours, makeupEntries };
+  const usePriorYear = requestType === "PTO" && ["on", "true", "1"].includes(String(formData.get("usePriorYear") ?? ""));
+  return { requestType, reason, segmentDate, segmentStart, segmentEnd, requestedHours, makeupEntries, usePriorYear, workNote: "" };
 }
 
 function payloadMakeupHours(payload: RequestPayload) {
@@ -1116,9 +1292,17 @@ function payloadYear(payload: RequestPayload) {
   return Number(payload.segmentDate.slice(0, 4));
 }
 
+function payloadLateNotice(payload: RequestPayload, todayISO: string) {
+  return isExtraHours(payload.requestType) ? false : isLateNotice(todayISO, payload.segmentDate);
+}
+
+function yearOf(date: string) {
+  return Number(date.slice(0, 4));
+}
+
 function buildMemoryChildren(requestId: string, payload: RequestPayload) {
   return {
-    segments: [{
+    segments: isExtraHours(payload.requestType) ? [] : [{
       id: uuid(), requestId, date: payload.segmentDate, startTime: payload.segmentStart,
       endTime: payload.segmentEnd, requestedHours: payload.requestedHours
     }],
@@ -1126,12 +1310,17 @@ function buildMemoryChildren(requestId: string, payload: RequestPayload) {
   };
 }
 
-async function insertRequestChildren(client: Queryable, requestId: string, payload: RequestPayload) {
+async function insertSegment(client: Queryable, requestId: string, payload: RequestPayload) {
+  if (isExtraHours(payload.requestType)) return;
   await client.query(
     `insert into time_off_request_segments (request_id, request_date, start_time, end_time, requested_hours)
      values ($1, $2, $3, $4, $5)`,
     [requestId, payload.segmentDate, payload.segmentStart, payload.segmentEnd, payload.requestedHours]
   );
+}
+
+async function insertRequestChildren(client: Queryable, requestId: string, payload: RequestPayload) {
+  await insertSegment(client, requestId, payload);
   for (const entry of payload.makeupEntries) {
     await client.query(
       `insert into makeup_plan_entries (request_id, makeup_date, start_time, end_time, planned_hours)
@@ -1144,17 +1333,15 @@ async function insertRequestChildren(client: Queryable, requestId: string, paylo
 export async function createTimeOffRequest(actor: UserProfile, formData: FormData): Promise<CreateRequestResult> {
   if (actor.status !== "Active") throw new Error("Active profile required.");
   const payload = parseRequestPayload(formData);
-  const { requestType, reason, segmentDate, requestedHours } = payload;
+  const { requestType, reason, requestedHours } = payload;
   const makeupHours = payloadMakeupHours(payload);
   const segmentYear = payloadYear(payload);
+  const lateNotice = payloadLateNotice(payload, losAngelesDate());
 
   if (!pool) {
     const duplicate = memory.requests.some((request) => request.employeeId === actor.id && memoryRequestMatchesPayload(request, payload));
     if (duplicate) return { status: "duplicate" };
-    if (requestType === "PTO") {
-      const remaining = memoryRemainingPto(actor.id, segmentYear);
-      if (requestedHours > remaining) throw new Error(insufficientPtoMessage(requestedHours, remaining, segmentYear));
-    }
+    const priorYearHours = await resolvePriorYearHours(memoryBalanceReader(actor.id), employeePayload(payload), losAngelesDate(), { countPlanned: true, enforce: false });
 
     const requestId = uuid();
     memory.requests.unshift({
@@ -1164,8 +1351,10 @@ export async function createTimeOffRequest(actor: UserProfile, formData: FormDat
       reason,
       totalRequestedHours: requestedHours,
       totalMakeupHours: makeupHours,
-      isLateNotice: isLateNotice(losAngelesDate(), segmentDate),
+      isLateNotice: lateNotice,
       requiresMakeupPlan: requestType !== "PTO",
+      priorYearHours,
+      workNote: payload.workNote,
       status: "Pending",
       submittedAt: new Date().toISOString(),
       ...buildMemoryChildren(requestId, payload)
@@ -1183,17 +1372,14 @@ export async function createTimeOffRequest(actor: UserProfile, formData: FormDat
       await client.query("commit");
       return { status: "duplicate" };
     }
-    if (requestType === "PTO") {
-      const remaining = await remainingPto(client, actor.id, segmentYear);
-      if (requestedHours > remaining) throw new Error(insufficientPtoMessage(requestedHours, remaining, segmentYear));
-    }
+    const priorYearHours = await resolvePriorYearHours(dbBalanceReader(client, actor.id), employeePayload(payload), losAngelesDate(), { countPlanned: true, enforce: false });
 
     const request = await client.query(
       `insert into time_off_requests
-       (employee_id, request_type, reason, total_requested_hours, total_makeup_hours, is_late_notice, requires_makeup_plan)
-       values ($1, $2, $3, $4, $5, $6, $7)
+       (employee_id, request_type, reason, total_requested_hours, total_makeup_hours, is_late_notice, requires_makeup_plan, prior_year_hours, work_note)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        returning id`,
-      [actor.id, requestType, reason, requestedHours, makeupHours, isLateNotice(losAngelesDate(), segmentDate), requestType !== "PTO"]
+      [actor.id, requestType, reason, requestedHours, makeupHours, lateNotice, requestType !== "PTO", priorYearHours, payload.workNote || null]
     );
     const requestId = request.rows[0].id;
     await insertRequestChildren(client, requestId, payload);
@@ -1251,9 +1437,10 @@ export type UpdateRequestResult = { status: "updated" | "duplicate" };
 export async function updatePendingRequest(actor: UserProfile, requestId: string, formData: FormData): Promise<UpdateRequestResult> {
   if (actor.status !== "Active") throw new Error("Active profile required.");
   const payload = parseRequestPayload(formData);
-  const { requestType, reason, segmentDate, requestedHours } = payload;
+  const { requestType, reason, requestedHours } = payload;
   const makeupHours = payloadMakeupHours(payload);
   const segmentYear = payloadYear(payload);
+  const lateNotice = payloadLateNotice(payload, losAngelesDate());
 
   if (!pool) {
     const request = memory.requests.find((item) => item.id === requestId);
@@ -1262,16 +1449,17 @@ export async function updatePendingRequest(actor: UserProfile, requestId: string
       item.id !== requestId && item.employeeId === actor.id && memoryRequestMatchesPayload(item, payload)
     );
     if (duplicate) return { status: "duplicate" };
-    if (requestType === "PTO") {
-      const remaining = memoryRemainingPto(actor.id, segmentYear);
-      if (requestedHours > remaining) throw new Error(insufficientPtoMessage(requestedHours, remaining, segmentYear));
-    }
+    const priorYearHours = await resolvePriorYearHours(
+      memoryBalanceReader(actor.id), employeePayload(payload), losAngelesDate(new Date(request!.submittedAt)), { countPlanned: true, enforce: false }
+    );
     Object.assign(request!, {
+      workNote: payload.workNote,
+      priorYearHours,
       requestType,
       reason,
       totalRequestedHours: requestedHours,
       totalMakeupHours: makeupHours,
-      isLateNotice: isLateNotice(losAngelesDate(), segmentDate),
+      isLateNotice: lateNotice,
       requiresMakeupPlan: requestType !== "PTO",
       editedAt: new Date().toISOString(),
       ...buildMemoryChildren(requestId, payload)
@@ -1280,7 +1468,7 @@ export async function updatePendingRequest(actor: UserProfile, requestId: string
     const client = await pool.connect();
     try {
       await client.query("begin");
-      const result = await client.query("select employee_id, status from time_off_requests where id = $1 for update", [requestId]);
+      const result = await client.query("select employee_id, status, submitted_at from time_off_requests where id = $1 for update", [requestId]);
       const row = result.rows[0];
       assertOwnPendingRequest(actor, row && { employeeId: row.employee_id, status: row.status }, "edit");
       await lockDuplicatePayload(client, actor.id, payload);
@@ -1288,16 +1476,15 @@ export async function updatePendingRequest(actor: UserProfile, requestId: string
         await client.query("commit");
         return { status: "duplicate" };
       }
-      if (requestType === "PTO") {
-        const remaining = await remainingPto(client, actor.id, segmentYear);
-        if (requestedHours > remaining) throw new Error(insufficientPtoMessage(requestedHours, remaining, segmentYear));
-      }
+      const priorYearHours = await resolvePriorYearHours(
+        dbBalanceReader(client, actor.id), employeePayload(payload), losAngelesDate(new Date(row.submitted_at)), { countPlanned: true, enforce: false }
+      );
       await client.query(
         `update time_off_requests
          set request_type = $2, reason = $3, total_requested_hours = $4, total_makeup_hours = $5,
-             is_late_notice = $6, requires_makeup_plan = $7, edited_at = now()
+             is_late_notice = $6, requires_makeup_plan = $7, prior_year_hours = $8, work_note = $9, edited_at = now()
          where id = $1`,
-        [requestId, requestType, reason, requestedHours, makeupHours, isLateNotice(losAngelesDate(), segmentDate), requestType !== "PTO"]
+        [requestId, requestType, reason, requestedHours, makeupHours, lateNotice, requestType !== "PTO", priorYearHours, payload.workNote || null]
       );
       await client.query("delete from time_off_request_segments where request_id = $1", [requestId]);
       await client.query("delete from makeup_plan_entries where request_id = $1", [requestId]);
@@ -1324,17 +1511,23 @@ const makeupKey = (entry: { date: string; startTime: string; endTime: string }) 
 // make-up shifts that didn't change keep their Worked / Not worked marks, and PTO balances follow.
 export async function adminUpdateRequest(actor: UserProfile, requestId: string, formData: FormData): Promise<AdminUpdateRequestResult> {
   if (!isAdmin(actor)) throw new Error("Admin access required.");
-  const payload = parseRequestPayload(formData);
+  const before = await getRequestDetails(requestId);
+  if (!before) throw new Error("Request not found.");
+  assertEditableByAdmin(before.request.status);
+  const payload = parseRequestPayload(formData, {
+    honorLegacy: before.request.requestType === String(formData.get("requestType"))
+  });
   const note = normalizeDecisionNote("Approved", String(formData.get("note") ?? ""));
   const { requestType, reason, requestedHours } = payload;
   const makeupHours = payloadMakeupHours(payload);
   const segmentYear = payloadYear(payload);
-
-  const before = await getRequestDetails(requestId);
-  if (!before) throw new Error("Request not found.");
-  assertEditableByAdmin(before.request.status);
   const employeeId = before.request.employeeId;
-  const lateNotice = isLateNotice(losAngelesDate(new Date(before.request.submittedAt)), payload.segmentDate);
+  const submittedDate = losAngelesDate(new Date(before.request.submittedAt));
+  const lateNotice = payloadLateNotice(payload, submittedDate);
+  // Years whose earned PTO may shrink when approved extra hours are changed.
+  const earnedYears = before.request.status === "Approved" && isExtraHours(before.request.requestType)
+    ? [...new Set(before.request.makeupEntries.map((entry) => yearOf(entry.date)))]
+    : [];
 
   if (!pool) {
     const request = memory.requests.find((item) => item.id === requestId)!;
@@ -1343,17 +1536,16 @@ export async function adminUpdateRequest(actor: UserProfile, requestId: string, 
       item.id !== requestId && item.employeeId === employeeId && memoryRequestMatchesPayload(item, payload)
     );
     if (duplicate) return { status: "duplicate", notified: "none" };
-    const wasApprovedPto = request.status === "Approved" && request.requestType === "PTO";
     const oldYears = [...memoryPtoHoursByYear(request).keys()];
-    if (requestType === "PTO") {
-      const ownHours = wasApprovedPto ? memoryPtoHoursByYear(request).get(segmentYear) || 0 : 0;
-      const remaining = roundHours(memoryRemainingPto(employeeId, segmentYear) + ownHours);
-      if (requestedHours > remaining) throw new Error(insufficientPtoMessage(requestedHours, remaining, segmentYear));
-    }
+    const priorYearHours = await resolvePriorYearHours(memoryBalanceReader(employeeId), payload, submittedDate, {
+      countPlanned: request.status === "Pending", own: ownPtoHours(before.request), enforce: true
+    });
     const kept = new Map(request.makeupEntries.map((entry) => [makeupKey(entry), entry]));
     const children = buildMemoryChildren(requestId, payload);
     children.makeupEntries = children.makeupEntries.map((entry) => kept.get(makeupKey(entry)) ?? entry);
     Object.assign(request, {
+      workNote: payload.workNote,
+      priorYearHours,
       requestType,
       reason,
       totalRequestedHours: requestedHours,
@@ -1365,6 +1557,12 @@ export async function adminUpdateRequest(actor: UserProfile, requestId: string, 
     });
     if (request.status === "Approved") {
       for (const year of new Set([...oldYears, segmentYear])) recalculateMemoryPtoBalance(employeeId, year);
+    }
+    for (const year of earnedYears) {
+      if (memoryRemainingPto(employeeId, year) < 0) {
+        Object.assign(request, structuredClone(before.request));
+        throw new Error(earnedPtoInUseMessage(year));
+      }
     }
   } else {
     const client = await pool.connect();
@@ -1381,26 +1579,18 @@ export async function adminUpdateRequest(actor: UserProfile, requestId: string, 
       }
       const isApproved = row.status === "Approved";
       const oldYears = await ptoHoursByYear(client, requestId);
-      if (requestType === "PTO") {
-        const ownHours = isApproved && row.request_type === "PTO"
-          ? oldYears.find((item) => Number(item.year) === segmentYear)?.hours || 0
-          : 0;
-        const remaining = roundHours(await remainingPto(client, employeeId, segmentYear) + ownHours);
-        if (requestedHours > remaining) throw new Error(insufficientPtoMessage(requestedHours, remaining, segmentYear));
-      }
+      const priorYearHours = await resolvePriorYearHours(dbBalanceReader(client, employeeId), payload, submittedDate, {
+        countPlanned: !isApproved, own: ownPtoHours(before.request), enforce: true
+      });
       await client.query(
         `update time_off_requests
          set request_type = $2, reason = $3, total_requested_hours = $4, total_makeup_hours = $5,
-             is_late_notice = $6, requires_makeup_plan = $7, edited_at = now()
+             is_late_notice = $6, requires_makeup_plan = $7, prior_year_hours = $8, work_note = $9, edited_at = now()
          where id = $1`,
-        [requestId, requestType, reason, requestedHours, makeupHours, lateNotice, requestType !== "PTO"]
+        [requestId, requestType, reason, requestedHours, makeupHours, lateNotice, requestType !== "PTO", priorYearHours, payload.workNote || null]
       );
       await client.query("delete from time_off_request_segments where request_id = $1", [requestId]);
-      await client.query(
-        `insert into time_off_request_segments (request_id, request_date, start_time, end_time, requested_hours)
-         values ($1, $2, $3, $4, $5)`,
-        [requestId, payload.segmentDate, payload.segmentStart, payload.segmentEnd, payload.requestedHours]
-      );
+      await insertSegment(client, requestId, payload);
       // Keep make-up shifts that didn't change (and their verification); replace the rest.
       const wanted = new Set(payload.makeupEntries.map(makeupKey));
       const existing = new Set<string>();
@@ -1417,12 +1607,13 @@ export async function adminUpdateRequest(actor: UserProfile, requestId: string, 
         );
       }
       if (isApproved) {
-        const years = new Set([...oldYears.map((item) => Number(item.year)), segmentYear]);
+        const years = new Set([...oldYears.map((item) => Number(item.year)), ...(segmentYear ? [segmentYear] : [])]);
         for (const year of years) {
           await ensureBalanceRow(client, employeeId, year);
           await recalculatePtoUsed(client, employeeId, year);
         }
       }
+      for (const year of earnedYears) await assertPtoNotOverdrawn(client, employeeId, year);
       await client.query("commit");
     } catch (error) {
       await client.query("rollback");
@@ -1432,7 +1623,9 @@ export async function adminUpdateRequest(actor: UserProfile, requestId: string, 
     }
   }
 
-  const newSchedule = `${payload.segmentDate} ${payload.segmentStart}-${payload.segmentEnd}`;
+  const newSchedule = isExtraHours(requestType)
+    ? payload.makeupEntries.map((entry) => `${entry.date} ${entry.startTime}-${entry.endTime}`).join(", ")
+    : `${payload.segmentDate} ${payload.segmentStart}-${payload.segmentEnd}`;
   const oldSchedule = scheduleText(before.request);
   await audit(actor.email, "admin.request_updated", "time_off_request", requestId, {
     ...requestAuditSubject(before.request, before.employee.fullName),
@@ -1481,7 +1674,9 @@ export async function setRequestStatus(
   actor: UserProfile,
   requestId: string,
   status: Extract<RequestStatus, "Approved" | "Rejected">,
-  note?: string | null
+  note?: string | null,
+  // Only overridden by tests.
+  now = new Date()
 ) {
   if (!isAdmin(actor)) throw new Error("Admin access required.");
   const decisionNote = normalizeDecisionNote(status, note);
@@ -1492,19 +1687,39 @@ export async function setRequestStatus(
     if (request.status !== "Pending") throw new Error("This request has already been decided.");
     const isPtoApproval = status === "Approved" && request.requestType === "PTO";
     const hoursByYear = isPtoApproval ? memoryPtoHoursByYear(request) : new Map<number, number>();
+    let priorHours = isPtoApproval ? request.priorYearHours ?? 0 : 0;
     for (const [year, hours] of hoursByYear) {
+      // Hours taken from last year must really be there by now. If extra hours are still planned
+      // for that year the approval waits for them; otherwise the split is worked out again.
+      const priorRemaining = priorHours ? memoryRemainingPto(request.employeeId, year - 1) : 0;
+      if (priorHours > priorRemaining) {
+        if (memoryPlannedExtraHours(request.employeeId, year - 1) > 0) throw new Error(priorYearNotReadyMessage(priorHours, priorRemaining, year - 1));
+        priorHours = roundHours(Math.max(priorRemaining, 0));
+      }
+      const needed = roundHours(hours - priorHours);
       const remaining = memoryRemainingPto(request.employeeId, year);
-      if (hours > remaining) throw new Error(insufficientPtoMessage(hours, remaining, year));
+      if (needed > remaining) throw new Error(insufficientPtoMessage(needed, remaining, year));
     }
+    if (isPtoApproval) request.priorYearHours = priorHours;
     request.status = status;
     request.approverEmail = actor.email;
     request.approverComment = decisionNote;
     request.approvedAt = new Date().toISOString();
+    // Approving extra hours that were already worked confirms them, so they count as PTO right away.
+    if (status === "Approved" && isExtraHours(request.requestType)) {
+      for (const entry of request.makeupEntries) {
+        if (entry.verificationStatus !== "Pending" || !shiftHasEnded(entry.date, entry.endTime, now)) continue;
+        entry.verificationStatus = "Worked";
+        entry.verifiedBy = actor.email;
+        entry.verifiedAt = new Date().toISOString();
+      }
+    }
     for (const year of hoursByYear.keys()) {
       memory.balances[request.employeeId] ||= {
         employeeId: request.employeeId,
         calendarYear: year,
         annualAllowanceHours: PTO_ALLOWANCE_HOURS,
+        earnedHours: 0,
         usedHours: 0,
         remainingHours: PTO_ALLOWANCE_HOURS,
         expiresOn: yearEnd(year)
@@ -1534,17 +1749,35 @@ export async function setRequestStatus(
     const employeeId = request.rows[0].employee_id;
     const isPtoApproval = status === "Approved" && request.rows[0].request_type === "PTO";
     const hoursByYear = isPtoApproval ? await ptoHoursByYear(client, requestId) : [];
+    let priorHours = isPtoApproval ? Number(request.rows[0].prior_year_hours ?? 0) : 0;
     for (const { year, hours } of hoursByYear) {
-      const remaining = await remainingPto(client, employeeId, year);
-      if (hours > remaining) {
-        await client.query("rollback");
-        throw new Error(insufficientPtoMessage(hours, remaining, year));
+      // Hours taken from last year must really be there by now. If extra hours are still planned
+      // for that year the approval waits for them; otherwise the split is worked out again.
+      const priorRemaining = priorHours ? await remainingPto(client, employeeId, year - 1) : 0;
+      if (priorHours > priorRemaining) {
+        if (await plannedExtraHours(client, employeeId, year - 1) > 0) throw new Error(priorYearNotReadyMessage(priorHours, priorRemaining, year - 1));
+        priorHours = roundHours(Math.max(priorRemaining, 0));
       }
+      const needed = roundHours(hours - priorHours);
+      const remaining = await remainingPto(client, employeeId, year);
+      if (needed > remaining) throw new Error(insufficientPtoMessage(needed, remaining, year));
     }
     await client.query(
-      "update time_off_requests set status = $1, approver_email = $2, approver_comment = $4, approved_at = now() where id = $3",
-      [status, actor.email, requestId, decisionNote]
+      `update time_off_requests set status = $1, approver_email = $2, approver_comment = $4, approved_at = now(),
+         prior_year_hours = case when $5::boolean then $6::numeric else prior_year_hours end
+       where id = $3`,
+      [status, actor.email, requestId, decisionNote, isPtoApproval, priorHours]
     );
+    // Approving extra hours that were already worked confirms them, so they count as PTO right away.
+    if (status === "Approved" && isExtraHours(request.rows[0].request_type)) {
+      await client.query(
+        `update makeup_plan_entries
+         set verification_status = 'Worked', verified_by = $2, verified_at = now()
+         where request_id = $1 and verification_status = 'Pending'
+           and (makeup_date + end_time) <= $3::timestamp`,
+        [requestId, actor.email, `${losAngelesDateTime(now)}:00`]
+      );
+    }
     for (const { year } of hoursByYear) {
       await recalculatePtoUsed(client, employeeId, year);
     }
@@ -1571,13 +1804,37 @@ function memoryPtoHoursByYear(request: TimeOffRequest) {
 function memoryApprovedPtoUsed(employeeId: string, year: number) {
   return Number(memory.requests
     .filter((request) => request.employeeId === employeeId && request.requestType === "PTO" && request.status === "Approved")
-    .reduce((total, request) => total + (memoryPtoHoursByYear(request).get(year) || 0), 0)
+    .reduce((total, request) => {
+      const byYear = memoryPtoHoursByYear(request);
+      const prior = request.priorYearHours ?? 0;
+      // A January day off may take some of its hours from the year before.
+      return total + (byYear.get(year) || 0) - (byYear.has(year) ? prior : 0) + (byYear.has(year + 1) ? prior : 0);
+    }, 0)
+    .toFixed(2));
+}
+
+function memoryPlannedExtraHours(employeeId: string, year: number) {
+  return Number(memory.requests
+    .filter((request) => request.employeeId === employeeId && isExtraHours(request.requestType)
+      && (request.status === "Pending" || request.status === "Approved"))
+    .flatMap((request) => request.makeupEntries)
+    .filter((entry) => entry.verificationStatus === "Pending" && yearOf(entry.date) === year)
+    .reduce((total, entry) => total + entry.plannedHours, 0)
+    .toFixed(2));
+}
+
+function memoryEarnedHours(employeeId: string, year: number) {
+  return Number(memory.requests
+    .filter((request) => request.employeeId === employeeId && isExtraHours(request.requestType) && request.status === "Approved")
+    .flatMap((request) => request.makeupEntries)
+    .filter((entry) => entry.verificationStatus === "Worked" && yearOf(entry.date) === year)
+    .reduce((total, entry) => total + entry.plannedHours, 0)
     .toFixed(2));
 }
 
 function memoryRemainingPto(employeeId: string, year: number) {
   const allowance = memory.balances[employeeId]?.annualAllowanceHours ?? PTO_ALLOWANCE_HOURS;
-  return Number((allowance - memoryApprovedPtoUsed(employeeId, year)).toFixed(2));
+  return Number((allowance + memoryEarnedHours(employeeId, year) - memoryApprovedPtoUsed(employeeId, year)).toFixed(2));
 }
 
 function recalculateMemoryPtoBalance(employeeId: string, calendarYear: number) {
@@ -1587,7 +1844,8 @@ function recalculateMemoryPtoBalance(employeeId: string, calendarYear: number) {
 
   const usedHours = memoryApprovedPtoUsed(employeeId, calendarYear);
   balance.usedHours = usedHours;
-  balance.remainingHours = Number((balance.annualAllowanceHours - usedHours).toFixed(2));
+  balance.earnedHours = memoryEarnedHours(employeeId, calendarYear);
+  balance.remainingHours = Number((balance.annualAllowanceHours + balance.earnedHours - usedHours).toFixed(2));
 }
 
 export async function deleteRequest(actor: UserProfile, requestId: string) {
@@ -1603,6 +1861,14 @@ export async function deleteRequest(actor: UserProfile, requestId: string) {
     if (requestIndex === -1) return;
 
     const [request] = memory.requests.splice(requestIndex, 1);
+    if (isExtraHours(request.requestType) && request.status === "Approved") {
+      for (const year of new Set(request.makeupEntries.map((entry) => yearOf(entry.date)))) {
+        if (memoryRemainingPto(request.employeeId, year) < 0) {
+          memory.requests.splice(requestIndex, 0, request);
+          throw new Error(earnedPtoInUseMessage(year));
+        }
+      }
+    }
     if (request.requestType === "PTO" && request.status === "Approved") {
       for (const year of memoryPtoHoursByYear(request).keys()) recalculateMemoryPtoBalance(request.employeeId, year);
     }
@@ -1625,11 +1891,16 @@ export async function deleteRequest(actor: UserProfile, requestId: string) {
       ? (await ptoHoursByYear(client, requestId)).map(({ year }) => year)
       : [];
 
+    const earnedYears = isExtraHours(deletedRequest.request_type) && deletedRequest.status === "Approved"
+      ? [...new Set((details?.request.makeupEntries ?? []).map((entry) => yearOf(entry.date)))]
+      : [];
+
     await client.query("delete from time_off_requests where id = $1", [requestId]);
 
     for (const year of affectedYears) {
       await recalculatePtoUsed(client, deletedRequest.employee_id, year);
     }
+    for (const year of earnedYears) await assertPtoNotOverdrawn(client, deletedRequest.employee_id, year);
 
     await client.query("commit");
     await audit(actor.email, "admin.request_deleted", "time_off_request", requestId, deletedMeta);
@@ -1661,7 +1932,13 @@ export async function verifyMakeup(actor: UserProfile, entryId: string, status: 
       if (entry) {
         if (request.employeeId === actor.id) throw new Error("You cannot verify your own make-up hours.");
         assertShiftEnded(entry.date, entry.endTime, status, now);
+        const previous = entry.verificationStatus;
         entry.verificationStatus = status;
+        if (isExtraHours(request.requestType) && request.status === "Approved" && previous === "Worked" && status !== "Worked"
+          && memoryRemainingPto(request.employeeId, yearOf(entry.date)) < 0) {
+          entry.verificationStatus = previous;
+          throw new Error(earnedPtoInUseMessage(yearOf(entry.date)));
+        }
         entry.verifiedBy = actor.email;
         entry.verifiedAt = new Date().toISOString();
       }
@@ -1670,7 +1947,7 @@ export async function verifyMakeup(actor: UserProfile, entryId: string, status: 
     return;
   }
   const owner = await pool.query(
-    `select r.employee_id, e.makeup_date, e.end_time
+    `select r.employee_id, r.request_type, r.status, e.makeup_date, e.end_time, e.verification_status
      from makeup_plan_entries e
      join time_off_requests r on r.id = e.request_id
      where e.id = $1`,
@@ -1681,9 +1958,161 @@ export async function verifyMakeup(actor: UserProfile, entryId: string, status: 
     throw new Error("You cannot verify your own make-up hours.");
   }
   assertShiftEnded(formatDateValue(owner.rows[0].makeup_date), String(owner.rows[0].end_time).slice(0, 5), status, now);
-  await pool.query(
-    "update makeup_plan_entries set verification_status = $1, verified_by = $2, verified_at = now() where id = $3",
-    [status, actor.email, entryId]
-  );
+  const makeupDate = formatDateValue(owner.rows[0].makeup_date);
+  const takesEarnedPtoAway = isExtraHours(owner.rows[0].request_type) && owner.rows[0].status === "Approved"
+    && owner.rows[0].verification_status === "Worked" && status !== "Worked";
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    await client.query(
+      "update makeup_plan_entries set verification_status = $1, verified_by = $2, verified_at = now() where id = $3",
+      [status, actor.email, entryId]
+    );
+    if (takesEarnedPtoAway) await assertPtoNotOverdrawn(client, owner.rows[0].employee_id, yearOf(makeupDate));
+    await client.query("commit");
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    client.release();
+  }
   await audit(actor.email, `admin.makeup_${status.toLowerCase().replace(" ", "_")}`, "makeup_plan_entry", entryId);
+}
+
+// ---- Moving requests made under the old rules onto the 2027 PTO policy ----
+// A day off from January 1, 2027 that was agreed with make-up hours becomes a PTO day, and its
+// make-up shifts become an extra-hours request that earns PTO. See policy-conversion.ts for how
+// each one is worked out; requests that can't be paid for are left alone and reported.
+
+async function loadLegacyRequests(db: Queryable): Promise<LegacyRequest[]> {
+  const requests = await db.query(
+    `select r.id, r.employee_id, p.full_name, r.request_type, r.status,
+            to_char(r.submitted_at at time zone 'America/Los_Angeles', 'YYYY-MM-DD') as submitted_date,
+            to_char(s.request_date, 'YYYY-MM-DD') as request_date, s.requested_hours::float as hours
+     from time_off_requests r
+     join time_off_request_segments s on s.request_id = r.id
+     join user_profiles p on p.id = r.employee_id
+     where r.request_type in ('Additional Time Off', 'Emergency/Exception')
+       and r.status in ('Pending', 'Approved') and s.request_date >= $1::date
+     order by s.request_date`,
+    [NEW_POLICY_START]
+  );
+  const ids = requests.rows.map((row) => row.id);
+  if (new Set(ids).size !== ids.length) throw new Error("A request has more than one day off; convert it by hand.");
+  const shifts = await db.query(
+    `select id, request_id, to_char(makeup_date, 'YYYY-MM-DD') as makeup_date, planned_hours::float as hours, verification_status
+     from makeup_plan_entries where request_id = any($1::uuid[]) order by makeup_date, start_time`,
+    [ids]
+  );
+  return requests.rows.map((row) => ({
+    id: row.id,
+    employeeId: row.employee_id,
+    employeeName: row.full_name,
+    requestType: row.request_type,
+    status: row.status,
+    submittedDate: row.submitted_date,
+    date: row.request_date,
+    hours: Number(row.hours),
+    shifts: shifts.rows
+      .filter((shift) => shift.request_id === row.id)
+      .map((shift) => ({ id: shift.id, date: shift.makeup_date, hours: Number(shift.hours), status: shift.verification_status })),
+  }));
+}
+
+// What each person has left per year, read without creating anything. A year with no balance row
+// yet starts from the person's latest allowance, as it will when the row is made.
+async function remainingLookup(db: Queryable, employeeIds: string[]) {
+  const result = await db.query(
+    `select b.employee_id, b.calendar_year, b.annual_allowance_hours::float as allowance,
+            (b.annual_allowance_hours + ${EARNED_HOURS_SQL} - b.used_hours)::float as remaining
+     from pto_balances b where b.employee_id = any($1::uuid[])`,
+    [employeeIds]
+  );
+  return (employeeId: string, year: number) => {
+    const own = result.rows.filter((row) => row.employee_id === employeeId);
+    const exact = own.find((row) => Number(row.calendar_year) === year);
+    if (exact) return roundHours(Number(exact.remaining));
+    const earlier = own.filter((row) => Number(row.calendar_year) < year).sort((a, b) => Number(b.calendar_year) - Number(a.calendar_year))[0];
+    return earlier ? Number(earlier.allowance) : PTO_ALLOWANCE_HOURS;
+  };
+}
+
+async function buildConversionPlan(db: Queryable) {
+  const requests = await loadLegacyRequests(db);
+  const remaining = await remainingLookup(db, [...new Set(requests.map((request) => request.employeeId))]);
+  return planConversion(requests, remaining);
+}
+
+// The report: what would happen to each request. Reads only; the transaction can't write.
+export async function planLegacyConversion(): Promise<ConversionPlan[]> {
+  if (!pool) throw new Error("Set DATABASE_URL to read the requests.");
+  const client = await pool.connect();
+  try {
+    await client.query("begin transaction read only");
+    return await buildConversionPlan(client);
+  } finally {
+    await client.query("rollback");
+    client.release();
+  }
+}
+
+// Converts every request the plan marks "ready", all together or not at all. Short ones are
+// returned untouched so the policy owner can decide.
+export async function applyLegacyConversion(actorEmail: string): Promise<ConversionPlan[]> {
+  if (!pool) throw new Error("Set DATABASE_URL to convert the requests.");
+  const client = await pool.connect();
+  let plans: ConversionPlan[];
+  try {
+    await client.query("begin");
+    await client.query(
+      `select id from time_off_requests
+       where request_type in ('Additional Time Off', 'Emergency/Exception') and status in ('Pending', 'Approved')
+       for update`
+    );
+    plans = await buildConversionPlan(client);
+    for (const plan of plans) {
+      if (plan.outcome !== "ready") continue;
+      const { request } = plan;
+      if (request.shifts.length) {
+        const extra = await client.query(
+          `insert into time_off_requests
+             (employee_id, request_type, reason, total_requested_hours, total_makeup_hours, is_late_notice,
+              requires_makeup_plan, status, approver_email, approved_at, submitted_at)
+           select employee_id, 'Extra Hours', $2, 0, total_makeup_hours, false, true, status, approver_email, approved_at, submitted_at
+           from time_off_requests where id = $1
+           returning id`,
+          [request.id, `Make-up hours for the day off on ${request.date}, now extra hours under the 2027 PTO policy.`]
+        );
+        await client.query("update makeup_plan_entries set request_id = $2 where request_id = $1", [request.id, extra.rows[0].id]);
+      }
+      await client.query(
+        `update time_off_requests
+         set request_type = 'PTO', total_makeup_hours = 0, requires_makeup_plan = false, prior_year_hours = $2, edited_at = now()
+         where id = $1`,
+        [request.id, plan.priorYearHours]
+      );
+      const year = yearOf(request.date);
+      await ensureBalanceRow(client, request.employeeId, year);
+      if (plan.priorYearHours) await ensureBalanceRow(client, request.employeeId, year - 1);
+      for (const shiftYear of new Set(request.shifts.map((shift) => yearOf(shift.date)))) {
+        await ensureBalanceRow(client, request.employeeId, shiftYear);
+      }
+      // Also recalculates the year before, where last year's hours were taken from.
+      if (request.status === "Approved") await recalculatePtoUsed(client, request.employeeId, year);
+    }
+    await client.query("commit");
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    client.release();
+  }
+  for (const plan of plans) {
+    if (plan.outcome !== "ready") continue;
+    await audit(actorEmail, "admin.request_converted", "time_off_request", plan.request.id, {
+      employee: plan.request.employeeName, date: plan.request.date, hours: plan.request.hours,
+      priorYearHours: plan.priorYearHours, extraHours: roundHours(plan.earnedNow + plan.earnedLater),
+    });
+  }
+  return plans;
 }

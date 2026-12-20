@@ -4,6 +4,7 @@ import { useState } from "react";
 import { bulkVerifyMakeupAction, verifyMakeupAction } from "@/app/actions";
 import type { MakeupRow } from "@/src/lib/admin-workspace";
 import { formatTimeRange12Hour, formatWeekdayDateLabel } from "@/src/lib/app-time";
+import { isExtraHours, shiftKindLabel } from "@/src/lib/pto";
 import { ActionForm } from "./action-form";
 import { PendingSubmitButton } from "./pending-submit-button";
 
@@ -26,7 +27,10 @@ export function AdminMakeupsTab({ rows }: { rows: { due: MakeupRow[]; upcoming: 
 
   return (
     <div className="makeups-tab">
-      <p className="form-hint">Shifts that have already happened and still need marking. Oldest first.</p>
+      <p className="form-hint">
+        Extra-hours and make-up shifts that have already happened and still need marking. Oldest first.
+        Marking extra hours as worked adds them to that person&apos;s PTO.
+      </p>
       {selectable.length > 1 ? (
         <label className="checkbox-label makeups-select-all">
           <input type="checkbox" checked={allChecked} onChange={(event) => toggle(selectable, event.target.checked)} />
@@ -34,7 +38,7 @@ export function AdminMakeupsTab({ rows }: { rows: { due: MakeupRow[]; upcoming: 
         </label>
       ) : null}
       {rows.due.length ? (
-        <div className="data-table makeup-table" role="table" aria-label="Make-up shifts to mark">
+        <div className="data-table makeup-table" role="table" aria-label="Shifts to mark">
           <div className="data-row data-head" role="row">
             <span role="columnheader"><span className="sr-only">Select</span></span>
             <span role="columnheader">Employee</span>
@@ -58,7 +62,10 @@ export function AdminMakeupsTab({ rows }: { rows: { due: MakeupRow[]; upcoming: 
               </span>
               <span role="cell" className="data-primary">
                 <strong>{row.employee?.fullName ?? "Unknown employee"}</strong>
-                {row.request.reason ? <small>{row.request.reason}</small> : null}
+                <small>
+                  {isExtraHours(row.request.requestType) ? "Extra hours · earns PTO" : shiftKindLabel(row.request.requestType)}
+                  {row.request.reason ? ` · ${row.request.reason}` : ""}
+                </small>
               </span>
               <span role="cell">{formatWeekdayDateLabel(row.entry.date)} · {formatTimeRange12Hour(row.entry.startTime, row.entry.endTime)}</span>
               <span role="cell">{row.entry.plannedHours}h</span>
@@ -84,7 +91,7 @@ export function AdminMakeupsTab({ rows }: { rows: { due: MakeupRow[]; upcoming: 
           ))}
         </div>
       ) : (
-        <p className="empty">Every past make-up shift has been marked.</p>
+        <p className="empty">Every past shift has been marked.</p>
       )}
 
       {activeSelection.length ? (
@@ -107,13 +114,13 @@ export function AdminMakeupsTab({ rows }: { rows: { due: MakeupRow[]; upcoming: 
 
       {rows.upcoming.length ? (
         <details className="past-requests">
-          <summary>Upcoming make-up shifts ({rows.upcoming.length})</summary>
+          <summary>Upcoming shifts ({rows.upcoming.length})</summary>
           <ul className="schedule-list">
             {rows.upcoming.map((row) => (
               <li className="schedule-row" key={row.entry.id}>
                 <div>
                   <strong>{formatWeekdayDateLabel(row.entry.date)} · {row.employee?.fullName ?? "Unknown employee"}</strong>
-                  <span>{formatTimeRange12Hour(row.entry.startTime, row.entry.endTime)} PT · {row.entry.plannedHours}h</span>
+                  <span>{formatTimeRange12Hour(row.entry.startTime, row.entry.endTime)} PT · {row.entry.plannedHours}h · {shiftKindLabel(row.request.requestType)}</span>
                 </div>
               </li>
             ))}

@@ -1,6 +1,6 @@
 # Time-Off Tracker
 
-Hour-based PTO and make-up approval platform for Preet Patel MD, A PMC.
+Hour-based PTO and extra-hours approval platform for Preet Patel MD, A PMC.
 
 ## What is implemented
 
@@ -8,12 +8,25 @@ Hour-based PTO and make-up approval platform for Preet Patel MD, A PMC.
 - First-admin bootstrap for `apatel@scopeshealthcare.com`.
 - Pending access state for unknown Google users.
 - Admin and Employee roles.
-- Hour-based PTO balance with 48 annual hours.
+- Hour-based PTO balance: a yearly allowance (48 hours by default) plus hours earned from extra work.
 - Time-off requests with dated from/to time blocks.
-- Additional time off make-up plans with dated from/to time blocks.
+- PTO-only policy from January 1, 2027: time off is PTO only. To take more than the balance, an employee
+  logs extra hours (already worked, or planned ahead). Hours already worked are added to that calendar
+  year's PTO when an admin approves them; planned hours are added once an admin marks the shift worked. Earned hours have no cap and, like the allowance, do not carry into the next year.
+- The old Additional Time Off and Emergency/Exception types (make-up worked afterwards) can only be used
+  for 2026 dates, and their make-up hours must be finished by January 31, 2027.
+- January rule: hours are yearly, with one exception. A day off in January can be paid from last year's
+  leftover hours (allowance and earned) when it was requested before that year ended. Last year's hours
+  are used first and the rest comes from the new year, in one request ("6h from 2026 + 2h from 2027").
+  It may count on extra hours still to be worked; it can only be approved once they are.
+- Employees only ask for time off: they are never refused for the balance and don't choose which year
+  pays. The balance is checked, and the year split worked out, when an admin approves or edits a request.
+- `bun scripts/convert-legacy-requests.ts` reports the days off from January 1, 2027 that were agreed
+  under the old rules and how each would move to PTO plus extra hours. It changes nothing unless run
+  with `--apply`, and never converts a request the person can't pay for.
 - Admin approval/rejection flow.
-- Admin make-up verification: Worked or Not Worked.
-- Admin reports for make-up work and audit events.
+- Admin verification of extra-hours and make-up shifts: Worked or Not Worked.
+- Admin reports for extra hours, make-up work and audit events.
 - Gmail API notifications for submitted, approved, and rejected requests.
 - Vercel Cron reminders for tomorrow's approved days off and make-up plans.
 - PostgreSQL schema for Better Auth and PTO data in `sql/schema.sql`.

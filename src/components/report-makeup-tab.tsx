@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { MakeupEntry } from "@/src/lib/app-data";
 import { formatTimeRange12Hour, formatWeekdayDateLabel } from "@/src/lib/app-time";
+import { shiftKindLabel } from "@/src/lib/pto";
 import type { MonthPersonRow } from "@/src/lib/report-summary";
 import { StatusBadge } from "./status-badge";
 
@@ -44,7 +45,7 @@ export function ReportMakeupTab({ rows, today, monthName }: { rows: MonthPersonR
 
   return (
     <div className="report-makeup">
-      <div className="segmented" role="group" aria-label="Make-up status">
+      <div className="segmented" role="group" aria-label="Shift status">
         {FILTERS.map((option) => (
           <button key={option.value} type="button" className="segment" aria-pressed={filter === option.value} onClick={() => setFilter(option.value)}>
             {option.label} <span className="segment-count">{count(option.value)}</span>
@@ -61,6 +62,7 @@ export function ReportMakeupTab({ rows, today, monthName }: { rows: MonthPersonR
               <strong>{row.profile.fullName}</strong>
               <span>
                 {row.makeupCount} shift{row.makeupCount === 1 ? "" : "s"} · {row.makeupPlannedHours}h planned · {row.makeupWorkedHours}h worked
+                {row.extraWorkedHours ? ` · ${row.extraWorkedHours}h PTO earned` : ""}
               </span>
               <span className="pill-row">
                 {row.toMark ? <StatusBadge value={`${row.toMark} to mark`} /> : null}
@@ -68,11 +70,11 @@ export function ReportMakeupTab({ rows, today, monthName }: { rows: MonthPersonR
               </span>
             </header>
             <ul className="report-makeup-list">
-              {visible.map(({ entry }) => {
+              {visible.map(({ entry, request }) => {
                 const state = stateOf(entry, today);
                 return (
                   <li key={entry.id}>
-                    <span><strong>{formatWeekdayDateLabel(entry.date)}</strong> · {formatTimeRange12Hour(entry.startTime, entry.endTime)} PT · {entry.plannedHours}h</span>
+                    <span><strong>{formatWeekdayDateLabel(entry.date)}</strong> · {formatTimeRange12Hour(entry.startTime, entry.endTime)} PT · {entry.plannedHours}h · {shiftKindLabel(request.requestType)}</span>
                     <span className="report-makeup-state">
                       <StatusBadge value={STATE_LABELS[state]} />
                       {state === "toMark" ? <Link href="/admin?tab=makeups">Mark in Admin</Link> : null}
@@ -97,7 +99,7 @@ export function ReportMakeupTab({ rows, today, monthName }: { rows: MonthPersonR
           </section>
         );
       }) : (
-        <p className="empty">No {filter === "all" ? "" : `${FILTERS.find((option) => option.value === filter)!.label.toLowerCase()} `}make-up shifts in {monthName}.</p>
+        <p className="empty">No {filter === "all" ? "" : `${FILTERS.find((option) => option.value === filter)!.label.toLowerCase()} `}extra or make-up shifts in {monthName}.</p>
       )}
     </div>
   );

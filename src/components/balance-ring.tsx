@@ -5,9 +5,11 @@ import { useEffect, useRef } from "react";
 const RADIUS = 46;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-export function BalanceRing({ used, total, remaining }: { used: number; total: number; remaining: number }) {
+// total: the yearly allowance. earned: PTO added by worked extra hours this year.
+export function BalanceRing({ used, total, earned = 0, remaining }: { used: number; total: number; earned?: number; remaining: number }) {
   const ref = useRef<HTMLDivElement>(null);
-  const usedRatio = total > 0 ? Math.min(1, used / total) : 0;
+  const available = total + earned;
+  const usedRatio = available > 0 ? Math.min(1, used / available) : 0;
   const offset = CIRCUMFERENCE * (1 - usedRatio);
 
   useEffect(() => {
@@ -105,6 +107,10 @@ export function BalanceRing({ used, total, remaining }: { used: number; total: n
         <div className="balance-stat-row">
           <span>Annual allowance</span>
           <strong>{total}h</strong>
+        </div>
+        <div className="balance-stat-row">
+          <span>Earned from extra hours</span>
+          <strong>{earned}h</strong>
         </div>
       </div>
     </div>

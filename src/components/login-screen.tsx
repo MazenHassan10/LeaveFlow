@@ -8,7 +8,7 @@ export function LoginScreen({ setupError }: { setupError: string | null }) {
       <LeaveFlowLogo className="auth-logo" />
       <p className="eyebrow">Sign in to continue</p>
       <h1>LeaveFlow</h1>
-      <p>Sign in with Google to request time off, approve requests, and verify make-up hours.</p>
+      <p>Sign in with Google to request time off, approve requests, and earn PTO with extra hours.</p>
       {setupError ? (
         <div className="notice warning">
           Auth setup needs environment variables and database access before login can complete.

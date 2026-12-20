@@ -4,6 +4,7 @@ import { Fragment, useState } from "react";
 import type { AppSnapshot } from "@/src/lib/app-data";
 import { formatTimeRange12Hour, formatWeekdayDateLabel } from "@/src/lib/app-time";
 import { buildEmployeeProfileMetrics } from "@/src/lib/employee-profile-metrics";
+import { requestTypeLabel } from "@/src/lib/pto";
 import type { MonthPersonRow } from "@/src/lib/report-summary";
 import { StatusBadge } from "./status-badge";
 
@@ -13,7 +14,7 @@ const COLUMNS: Array<{ key: SortKey; label: string; numeric?: boolean }> = [
   { key: "name", label: "Person" },
   { key: "pto", label: "PTO this year" },
   { key: "off", label: "Off", numeric: true },
-  { key: "makeup", label: "Make-up", numeric: true },
+  { key: "makeup", label: "Extra/make-up", numeric: true },
   { key: "worked", label: "Worked", numeric: true },
   { key: "notWorked", label: "Not worked", numeric: true },
   { key: "toMark", label: "To mark", numeric: true },
@@ -22,7 +23,7 @@ const COLUMNS: Array<{ key: SortKey; label: string; numeric?: boolean }> = [
 function sortValue(row: MonthPersonRow, key: SortKey): number | string {
   switch (key) {
     case "name": return row.profile.fullName.toLowerCase();
-    case "pto": return row.balance ? row.balance.usedHours / (row.balance.annualAllowanceHours || 1) : -1;
+    case "pto": return row.balance ? row.balance.usedHours / ((row.balance.annualAllowanceHours + row.balance.earnedHours) || 1) : -1;
     case "off": return row.offHours;
     case "makeup": return row.makeupPlannedHours;
     case "worked": return row.makeupWorkedHours;
@@ -33,11 +34,13 @@ function sortValue(row: MonthPersonRow, key: SortKey): number | string {
 
 function PtoUsage({ row }: { row: MonthPersonRow }) {
   if (!row.balance) return <span className="muted-text">Not tracked</span>;
-  const { usedHours, annualAllowanceHours, remainingHours } = row.balance;
-  const share = annualAllowanceHours > 0 ? Math.min(usedHours / annualAllowanceHours, 1) : 1;
+  const { usedHours, annualAllowanceHours, earnedHours, remainingHours } = row.balance;
+  // What they can take this year: the allowance plus PTO earned from worked extra hours.
+  const available = Number((annualAllowanceHours + earnedHours).toFixed(2));
+  const share = available > 0 ? Math.min(usedHours / available, 1) : 1;
   return (
-    <span className="pto-usage" title={`${remainingHours}h left`}>
-      <span>{usedHours}h of {annualAllowanceHours}h</span>
+    <span className="pto-usage" title={`${annualAllowanceHours}h allowance + ${earnedHours}h earned · ${remainingHours}h left`}>
+      <span>{usedHours}h of {available}h</span>
       <span className={`usage-bar${share >= 0.9 ? " is-high" : ""}`} aria-hidden="true">
         <span style={{ width: `${Math.round(share * 100)}%` }} />
       </span>
@@ -102,7 +105,7 @@ export function ReportPeopleTab({ rows, snapshot, month, monthName }: { rows: Mo
               </span>
               <span role="cell" data-label="PTO this year"><PtoUsage row={row} /></span>
               <span role="cell" data-label="Off" className="align-end num">{row.offHours}h</span>
-              <span role="cell" data-label="Make-up" className="align-end num">{row.makeupPlannedHours}h</span>
+              <span role="cell" data-label="Extra/make-up" className="align-end num">{row.makeupPlannedHours}h</span>
               <span role="cell" data-label="Worked" className="align-end num">{row.makeupWorkedHours}h</span>
               <span role="cell" data-label="Not worked" className="align-end num">{row.makeupNotWorkedHours}h</span>
               <span role="cell" data-label="To mark" className="align-end num">
@@ -118,14 +121,14 @@ export function ReportPeopleTab({ rows, snapshot, month, monthName }: { rows: Mo
                       {row.requests.flatMap((request) => request.segments.filter((segment) => segment.date.startsWith(month)).map((segment) => (
                         <li key={segment.id}>
                           <strong>{formatWeekdayDateLabel(segment.date)}</strong> · {formatTimeRange12Hour(segment.startTime, segment.endTime)} PT · {segment.requestedHours}h
-                          <small>{request.requestType}{request.reason ? ` · ${request.reason}` : ""}</small>
+                          <small>{requestTypeLabel(request.requestType)}{request.reason ? ` · ${request.reason}` : ""}</small>
                         </li>
                       )))}
                     </ul>
                   ) : <p className="form-hint">No approved time off this month.</p>}
                 </div>
                 <div role="cell">
-                  <h3>Latest worked make-up</h3>
+                  <h3>Latest worked extra or make-up shifts</h3>
                   {worked.length ? (
                     <ul className="plain-list">
                       {worked.map((entry) => (
@@ -134,7 +137,7 @@ export function ReportPeopleTab({ rows, snapshot, month, monthName }: { rows: Mo
                         </li>
                       ))}
                     </ul>
-                  ) : <p className="form-hint">No worked make-up shifts yet.</p>}
+                  ) : <p className="form-hint">No worked shifts yet.</p>}
                 </div>
               </div>
             ) : null}

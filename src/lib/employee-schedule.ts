@@ -19,6 +19,18 @@ function firstDate(request: TimeOffRequest) {
   return requestDates(request)[0] || "";
 }
 
+// Extra hours a person has asked for in a year that are not marked yet. A January day off may count
+// on them when it is requested; it can only be approved once they are worked.
+export function plannedExtraHours(requests: TimeOffRequest[], employeeId: string, year: number) {
+  return Number(requests
+    .filter((request) => request.employeeId === employeeId && request.requestType === "Extra Hours"
+      && (request.status === "Pending" || request.status === "Approved"))
+    .flatMap((request) => request.makeupEntries)
+    .filter((entry) => entry.verificationStatus === "Pending" && entry.date.startsWith(String(year)))
+    .reduce((total, entry) => total + entry.plannedHours, 0)
+    .toFixed(2));
+}
+
 export type EmployeeRequestGroups = {
   pending: TimeOffRequest[];
   upcoming: TimeOffRequest[];

@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { bulkDecideAction } from "@/app/actions";
 import type { AppSnapshot, TimeOffRequest } from "@/src/lib/app-data";
-import { PTO_ALLOWANCE_HOURS } from "@/src/lib/pto";
+import { PTO_ALLOWANCE_HOURS, isExtraHours, priorYearSplitLabel } from "@/src/lib/pto";
+import { plannedExtraHours } from "@/src/lib/employee-schedule";
 import { groupByPersonAndReason, requestMatches, type AdminFilters } from "@/src/lib/admin-workspace";
-import { addCivilDays, formatTimeRange12Hour, formatTimestampInLosAngeles, formatWeekdayDateLabel } from "@/src/lib/app-time";
+import { addCivilDays, shiftHasEnded, formatTimeRange12Hour, formatTimestampInLosAngeles, formatWeekdayDateLabel } from "@/src/lib/app-time";
 import { RECENT_WINDOW_DAYS, requestEventDates } from "@/src/lib/approval-groups";
 import { ActionForm } from "./action-form";
 import { AdminRequestCard } from "./admin-request-card";
@@ -100,8 +101,10 @@ export function AdminRequestsTab({ snapshot, filters, viewerId, today, now, view
                       <strong>{name}</strong>
                       <span>
                         {group.reason ? `${group.reason} · ` : ""}
-                        {group.requests.length} day{group.requests.length === 1 ? "" : "s"} · {group.offHours}h off
+                        {group.requests.length} request{group.requests.length === 1 ? "" : "s"}
+                        {group.offHours ? ` · ${group.offHours}h off` : ""}
                         {group.makeupHours ? ` · ${group.makeupHours}h make-up` : ""}
+                        {group.extraHours ? ` · ${group.extraHours}h extra` : ""}
                       </span>
                     </div>
                     {groupIds.length > 1 ? (
@@ -118,6 +121,7 @@ export function AdminRequestsTab({ snapshot, filters, viewerId, today, now, view
                       request={request}
                       isOwn={request.employeeId === viewerId}
                       ptoRemaining={ptoRemainingFor(snapshot, request)}
+                      plannedExtraHours={plannedExtraHours(snapshot.requests, request.employeeId, Number(today.slice(0, 4)))}
                       checked={activeSelection.includes(request.id)}
                       onCheck={(on) => toggle([request.id], on)}
                     />
@@ -156,7 +160,8 @@ export function AdminRequestsTab({ snapshot, filters, viewerId, today, now, view
   );
 }
 
-function PendingRow({ request, isOwn, checked, onCheck, ptoRemaining }: {
+function PendingRow({ request, isOwn, checked, onCheck, ptoRemaining, plannedExtraHours: planned }: {
+  plannedExtraHours: number;
   request: TimeOffRequest;
   isOwn: boolean;
   checked: boolean;
@@ -166,6 +171,9 @@ function PendingRow({ request, isOwn, checked, onCheck, ptoRemaining }: {
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState("");
   const firstMakeup = request.makeupEntries[0];
+  const extra = isExtraHours(request.requestType);
+  // Extra-hours requests have no time off, so their shifts are the headline.
+  const headline = extra ? request.makeupEntries.map((entry) => ({ ...entry, hours: entry.plannedHours })) : request.segments.map((segment) => ({ ...segment, hours: segment.requestedHours }));
 
   if (editing) {
     return (
@@ -174,6 +182,7 @@ function PendingRow({ request, isOwn, checked, onCheck, ptoRemaining }: {
           mode="admin"
           editRequest={request}
           ptoRemaining={ptoRemaining}
+          plannedExtraHours={planned}
           onCancel={() => setEditing(false)}
           onDone={(message) => { setEditing(false); setNotice(message); }}
         />
@@ -186,23 +195,28 @@ function PendingRow({ request, isOwn, checked, onCheck, ptoRemaining }: {
       {notice ? <p className="notice success pending-row-notice" role="status">{notice}</p> : null}
       {isOwn ? <span /> : (
         <label className="check-hit">
-          <input type="checkbox" checked={checked} aria-label={`Select request for ${request.segments.map((s) => formatWeekdayDateLabel(s.date)).join(", ")}`} onChange={(event) => onCheck(event.target.checked)} />
+          <input type="checkbox" checked={checked} aria-label={`Select request for ${headline.map((s) => formatWeekdayDateLabel(s.date)).join(", ")}`} onChange={(event) => onCheck(event.target.checked)} />
         </label>
       )}
       <div className="pending-row-main">
         <div className="pending-row-when">
-          {request.segments.map((segment) => (
-            <span key={segment.id}>
-              <strong>{formatWeekdayDateLabel(segment.date)}</strong> · {formatTimeRange12Hour(segment.startTime, segment.endTime)} PT · {segment.requestedHours}h
+          {headline.map((block) => (
+            <span key={block.id}>
+              <strong>{formatWeekdayDateLabel(block.date)}</strong> · {formatTimeRange12Hour(block.startTime, block.endTime)} PT · {block.hours}h
+              {extra ? (shiftHasEnded(block.date, block.endTime) ? " · already over, counts when approved" : " · upcoming, mark after it's worked") : ""}
             </span>
           ))}
           <span className="pill-row">
-            <StatusBadge value={request.requestType === "PTO" ? "PTO" : request.requestType === "Emergency/Exception" ? "Emergency" : "Additional"} />
+            <StatusBadge value={request.requestType === "PTO" ? "PTO" : extra ? "Extra hours" : request.requestType === "Emergency/Exception" ? "Emergency" : "Additional"} />
             {request.isLateNotice ? <StatusBadge value="Late notice" /> : null}
             {request.editedAt ? <StatusBadge value="Updated" /> : null}
           </span>
         </div>
-        {firstMakeup ? (
+        {priorYearSplitLabel(request) ? <small>Charged: {priorYearSplitLabel(request)}</small> : null}
+        {request.workNote ? <small>Working on: {request.workNote}</small> : null}
+        {extra ? (
+          <small>Adds {request.totalMakeupHours}h of PTO. Shifts already over are counted as worked when you approve.</small>
+        ) : firstMakeup ? (
           <small>
             Make-up: {formatWeekdayDateLabel(firstMakeup.date)} {formatTimeRange12Hour(firstMakeup.startTime, firstMakeup.endTime)}
             {request.makeupEntries.length > 1 ? ` + ${request.makeupEntries.length - 1} more` : ""} · {request.totalMakeupHours}h total
@@ -210,7 +224,7 @@ function PendingRow({ request, isOwn, checked, onCheck, ptoRemaining }: {
         ) : null}
         <details className="pending-row-details">
           <summary>Details</summary>
-          {request.makeupEntries.length ? (
+          {request.makeupEntries.length && !extra ? (
             <ul className="schedule-list">
               {request.makeupEntries.map((entry) => (
                 <li className="schedule-row" key={entry.id}>

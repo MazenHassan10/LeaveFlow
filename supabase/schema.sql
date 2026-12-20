@@ -1,6 +1,6 @@
 create type public.app_role as enum ('Admin', 'Manager', 'Employee');
 create type public.user_status as enum ('Pending', 'Active', 'Disabled');
-create type public.request_type as enum ('PTO', 'Additional Time Off', 'Emergency/Exception');
+create type public.request_type as enum ('PTO', 'Extra Hours', 'Additional Time Off', 'Emergency/Exception');
 create type public.request_status as enum ('Pending', 'Approved', 'Rejected', 'Cancelled');
 create type public.makeup_verification_status as enum ('Pending', 'Worked', 'Not Worked');
 create type public.notification_status as enum ('Scheduled', 'Sent', 'Failed', 'Cancelled');
@@ -60,6 +60,8 @@ create table public.time_off_requests (
   total_makeup_hours numeric(6,2) not null default 0,
   is_late_notice boolean not null default false,
   requires_makeup_plan boolean not null default false,
+  prior_year_hours numeric(6,2) not null default 0,
+  work_note text,
   status public.request_status not null default 'Pending',
   approver_profile_id uuid references public.user_profiles(id),
   approver_comment text,

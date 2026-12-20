@@ -1,5 +1,6 @@
 import type { AppSnapshot, AuditEvent, AuditMetadata } from "./app-data";
 import { formatTimeRange12Hour, formatWeekdayDateLabel } from "./app-time";
+import { isExtraHours } from "./pto";
 
 // Plain-English descriptions for audit log action codes.
 const AUDIT_ACTION_LABELS: Record<string, string> = {
@@ -10,10 +11,11 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   "admin.request_approved": "Approved a request",
   "admin.request_rejected": "Rejected a request",
   "admin.request_deleted": "Deleted a request",
+  "admin.request_converted": "Moved a request to the 2027 PTO rules",
   "admin.request_updated": "Edited a request",
-  "admin.makeup_worked": "Marked a make-up shift as worked",
-  "admin.makeup_not_worked": "Marked a make-up shift as not worked",
-  "admin.makeup_pending": "Reset a make-up shift to pending",
+  "admin.makeup_worked": "Marked an extra or make-up shift as worked",
+  "admin.makeup_not_worked": "Marked an extra or make-up shift as not worked",
+  "admin.makeup_pending": "Reset an extra or make-up shift to pending",
   "employee.request_submitted": "Submitted a request",
   "employee.request_updated": "Edited their request",
   "employee.request_cancelled": "Cancelled their request",
@@ -28,7 +30,7 @@ const AUDIT_TARGET_LABELS: Record<string, string> = {
   time_off_request: "Request",
   user_profile: "User",
   pto_balance: "PTO balance",
-  makeup_plan_entry: "Make-up shift",
+  makeup_plan_entry: "Extra or make-up shift",
 };
 
 export function auditTargetLabel(targetType: string) {
@@ -113,12 +115,14 @@ export function describeAuditEvent(
   let subjectName: string | null = null;
   let date: string | null = null;
   let extraDays = 0;
+  let shiftName = "make-up shift";
   if (event.targetType === "time_off_request") {
     const request = snapshot.requests.find((item) => item.id === event.targetId);
     if (request) {
       subjectId = request.employeeId;
       subjectName = profileById.get(request.employeeId)?.fullName ?? null;
-      const dates = request.segments.map((segment) => segment.date).sort();
+      // Extra-hours requests have no time off: their own shifts are the dates.
+      const dates = (request.segments.length ? request.segments : request.makeupEntries).map((block) => block.date).sort();
       date = dates[0] ?? null;
       extraDays = Math.max(dates.length - 1, 0);
     } else {
@@ -133,6 +137,7 @@ export function describeAuditEvent(
         subjectId = request.employeeId;
         subjectName = profileById.get(request.employeeId)?.fullName ?? null;
         date = entry.date;
+        if (isExtraHours(request.requestType)) shiftName = "extra-hours shift";
         break;
       }
     }
@@ -165,6 +170,10 @@ export function describeAuditEvent(
       detail = [from && to ? `${from} → ${to}` : null, note ? `Note: ${note}` : null].filter(Boolean).join(" · ") || null;
       break;
     }
+    case "admin.request_converted":
+      line = subjectName || date ? `moved ${request} to the 2027 PTO rules` : "moved a request to the 2027 PTO rules";
+      detail = Number(meta.extraHours) ? `Its ${meta.extraHours}h of make-up became extra hours` : null;
+      break;
     case "admin.request_deleted":
       line = subjectName || date ? `deleted ${request}` : "deleted a request";
       detail = text(meta.status) ? `It was ${String(meta.status).toLowerCase()}` : null;
@@ -181,7 +190,7 @@ export function describeAuditEvent(
     case "admin.makeup_worked":
     case "admin.makeup_not_worked":
     case "admin.makeup_pending": {
-      const target = `${isSelf ? "their own" : subjectName ? `${subjectName}'s` : "a"} make-up shift${date ? ` on ${formatWeekdayDateLabel(date)}` : ""}`;
+      const target = `${isSelf ? "their own" : subjectName ? `${subjectName}'s` : "a"} ${shiftName}${date ? ` on ${formatWeekdayDateLabel(date)}` : ""}`;
       line = event.action === "admin.makeup_pending"
         ? `reset ${target} to not marked`
         : `marked ${target} as ${event.action === "admin.makeup_worked" ? "worked" : "not worked"}`;

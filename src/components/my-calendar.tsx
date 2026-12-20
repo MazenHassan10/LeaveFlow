@@ -10,7 +10,7 @@ function monthHref(month: string) {
   return `/employee/calendar?month=${month}`;
 }
 
-// One employee's approved days off and make-up shifts, a month at a time.
+// One employee's approved days off, extra hours and make-up shifts, a month at a time.
 export function MyCalendar({ profile, snapshot, month }: { profile: UserProfile; snapshot: AppSnapshot; month: string }) {
   const today = losAngelesDate();
   const thisMonth = today.slice(0, 7);
@@ -36,7 +36,7 @@ export function MyCalendar({ profile, snapshot, month }: { profile: UserProfile;
         </div>
         <p className="my-calendar-totals">
           <span>Off <strong>{offHours}h</strong></span>
-          <span>Make-up <strong>{makeupHours}h</strong></span>
+          <span>Extra/make-up <strong>{makeupHours}h</strong></span>
         </p>
       </div>
       <ReportCalendar month={month} today={today} events={events} personal />
