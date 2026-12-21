@@ -73,18 +73,18 @@ assert.equal(buildMakeupRows(snapshot, DEFAULT_ADMIN_FILTERS, viewer, `2026-11-0
 assert.equal(buildMakeupRows(snapshot, DEFAULT_ADMIN_FILTERS, viewer, "2026-11-02 00:00").due.some((r) => r.entry.id === nov2.id), false, "not due earlier that day");
 
 // Off window
-assert.deepEqual(offWindow(today, "any"), { from: "2026-10-27", to: "2026-11-02", label: "Off this week" });
-assert.deepEqual(offWindow(today, "2026-11"), { from: "2026-11-01", to: "2026-11-30", label: "Off in November" });
+assert.deepEqual(offWindow(today, "any"), { from: "2026-10-27", to: "2026-11-02", label: "Time off this week" });
+assert.deepEqual(offWindow(today, "2026-11"), { from: "2026-11-01", to: "2026-11-30", label: "Time off in November" });
 
 // Attention counts: own items excluded from to-dos; every number follows the filters
 let counts = buildAttentionCounts(snapshot, DEFAULT_ADMIN_FILTERS, viewer, today);
-assert.deepEqual(counts, { requestsToDecide: 3, makeupsToMark: 1, newSignups: 1, offCount: 1, offLabel: "Off this week" });
+assert.deepEqual(counts, { requestsToDecide: 3, makeupsToMark: 1, newSignups: 1, offCount: 1, offLabel: "Time off this week" });
 counts = buildAttentionCounts(snapshot, { ...DEFAULT_ADMIN_FILTERS, employeeId: "adam" }, viewer, today);
 assert.deepEqual([counts.requestsToDecide, counts.makeupsToMark, counts.newSignups, counts.offCount], [3, 0, 0, 0]);
 counts = buildAttentionCounts(snapshot, { ...DEFAULT_ADMIN_FILTERS, query: "midterm" }, viewer, today);
 assert.equal(counts.requestsToDecide, 2);
 counts = buildAttentionCounts(snapshot, { ...DEFAULT_ADMIN_FILTERS, month: "2026-11" }, viewer, today);
 assert.equal(counts.requestsToDecide, 2, "Nov pending, excluding the viewer's own");
-assert.equal(counts.offLabel, "Off in November");
+assert.equal(counts.offLabel, "Time off in November");
 
 console.log("Admin workspace tests passed.");

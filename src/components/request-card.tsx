@@ -4,13 +4,13 @@ import Link from "next/link";
 import { cancelRequestAction } from "@/app/actions";
 import type { TimeOffRequest } from "@/src/lib/app-data";
 import {
-  formatPacificRangeIn,
   formatTimeRange12Hour,
   formatTimestampInLosAngeles,
   formatWeekdayDateLabel
 } from "@/src/lib/app-time";
 import { isExtraHours, priorYearSplitLabel, requestTypeLabel } from "@/src/lib/pto";
 import { ActionForm } from "./action-form";
+import { LocalTimeRange } from "./local-time";
 import { PendingSubmitButton } from "./pending-submit-button";
 import { StatusBadge } from "./status-badge";
 
@@ -21,13 +21,12 @@ function ScheduleRow({ date, startTime, endTime, hours, badge }: {
   hours: number;
   badge?: string;
 }) {
-  const cairo = formatPacificRangeIn(date, startTime, endTime);
   return (
     <li className="schedule-row">
       <div>
         <strong>{formatWeekdayDateLabel(date)}</strong>
         <span>{formatTimeRange12Hour(startTime, endTime)} PT · {hours}h</span>
-        {cairo ? <small>{cairo}</small> : null}
+        <LocalTimeRange date={date} startTime={startTime} endTime={endTime} />
       </div>
       {badge ? <StatusBadge value={badge} /> : null}
     </li>

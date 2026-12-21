@@ -53,7 +53,7 @@ export function buildDetailRows(snapshot: AppSnapshot, month: string) {
     const profile = byId.get(request.employeeId);
     const base = [profile?.fullName ?? "Unknown employee", profile?.email ?? ""];
     for (const segment of request.segments.filter((s) => inMonth(s.date, month))) {
-      rows.push([segment.date, formatWeekdayDateLabel(segment.date).split(",")[0], ...base, "Day off", request.requestType,
+      rows.push([segment.date, formatWeekdayDateLabel(segment.date).split(",")[0], ...base, "Time off", request.requestType,
         formatTime12Hour(segment.startTime), formatTime12Hour(segment.endTime), segment.requestedHours, "", request.reason]);
     }
     for (const entry of request.makeupEntries.filter((m) => inMonth(m.date, month))) {

@@ -111,12 +111,12 @@ export function buildMakeupRows(snapshot: AppSnapshot, filters: AdminFilters, vi
   };
 }
 
-// "Off this week" by default; "Off in {month}" when a month is picked.
+// "Time off this week" by default; "Time off in {month}" when a month is picked.
 export function offWindow(today: string, month: string) {
-  if (month === "any") return { from: today, to: addCivilDays(today, 6), label: "Off this week" };
+  if (month === "any") return { from: today, to: addCivilDays(today, 6), label: "Time off this week" };
   const [year, monthNumber] = month.split("-").map(Number);
   const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
-  return { from: `${month}-01`, to: `${month}-${String(lastDay).padStart(2, "0")}`, label: `Off in ${monthLabel(month).split(" ")[0]}` };
+  return { from: `${month}-01`, to: `${month}-${String(lastDay).padStart(2, "0")}`, label: `Time off in ${monthLabel(month).split(" ")[0]}` };
 }
 
 export type AttentionCounts = {

@@ -71,6 +71,6 @@ await createTimeOffRequest(manager, requestForm("2026-09-05", "09:00", "11:00"))
 snapshot = await getSnapshot();
 const ownRequest = snapshot.requests.find((request) => request.employeeId === manager.id);
 assert.ok(ownRequest);
-await assert.rejects(() => setRequestStatus(manager, ownRequest.id, "Approved"), /your own request/);
+await assert.rejects(() => setRequestStatus(manager, ownRequest.id, "Approved"), /Self-approval is not permitted/);
 
 console.log("Manager role tests passed.");

@@ -13,11 +13,11 @@ type SortKey = "name" | "pto" | "off" | "makeup" | "worked" | "notWorked" | "toM
 const COLUMNS: Array<{ key: SortKey; label: string; numeric?: boolean }> = [
   { key: "name", label: "Person" },
   { key: "pto", label: "PTO this year" },
-  { key: "off", label: "Off", numeric: true },
-  { key: "makeup", label: "Extra/make-up", numeric: true },
+  { key: "off", label: "Time off", numeric: true },
+  { key: "makeup", label: "Extra hours and make-up hours", numeric: true },
   { key: "worked", label: "Worked", numeric: true },
   { key: "notWorked", label: "Not worked", numeric: true },
-  { key: "toMark", label: "To mark", numeric: true },
+  { key: "toMark", label: "To confirm", numeric: true },
 ];
 
 function sortValue(row: MonthPersonRow, key: SortKey): number | string {
@@ -104,11 +104,11 @@ export function ReportPeopleTab({ rows, snapshot, month, monthName }: { rows: Mo
                 <small>{row.profile.role}{row.profile.status !== "Active" ? ` · ${row.profile.status}` : ""}</small>
               </span>
               <span role="cell" data-label="PTO this year"><PtoUsage row={row} /></span>
-              <span role="cell" data-label="Off" className="align-end num">{row.offHours}h</span>
-              <span role="cell" data-label="Extra/make-up" className="align-end num">{row.makeupPlannedHours}h</span>
+              <span role="cell" data-label="Time off" className="align-end num">{row.offHours}h</span>
+              <span role="cell" data-label="Extra hours and make-up hours" className="align-end num">{row.makeupPlannedHours}h</span>
               <span role="cell" data-label="Worked" className="align-end num">{row.makeupWorkedHours}h</span>
               <span role="cell" data-label="Not worked" className="align-end num">{row.makeupNotWorkedHours}h</span>
-              <span role="cell" data-label="To mark" className="align-end num">
+              <span role="cell" data-label="To confirm" className="align-end num">
                 {row.toMark ? <StatusBadge value={String(row.toMark)} /> : 0}
               </span>
             </div>

@@ -5,11 +5,12 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { adminUpdateRequestAction, submitTimeOffRequest, updateTimeOffRequest, type SubmitRequestState } from "@/app/actions";
 import type { TimeOffRequest } from "@/src/lib/app-data";
-import { formatPacificRangeIn, losAngelesDate } from "@/src/lib/app-time";
+import { losAngelesDate } from "@/src/lib/app-time";
 import { calculateHours, canUsePriorYear, isExtraHours, isLegacyRequestType, NEW_POLICY_START } from "@/src/lib/pto";
 import { SHIFT_PRESETS, shiftPresetFor, type ShiftPresetValue } from "@/src/lib/shift-presets";
 import { DatePickerInput } from "./date-picker-input";
 import { DropdownField } from "./dropdown-field";
+import { LocalTimeRange } from "./local-time";
 import { IconPlus, IconX } from "./icons";
 import { PendingSubmitButton } from "./pending-submit-button";
 import { TimeSelect } from "./time-select";
@@ -71,10 +72,8 @@ function roundHours(value: number) {
   return Number(value.toFixed(2));
 }
 
-function CairoHint({ date, startTime, endTime }: { date: string; startTime: string; endTime: string }) {
-  const range = formatPacificRangeIn(date, startTime, endTime);
-  if (!range) return null;
-  return <p className="form-hint tz-hint">= {range}</p>;
+function LocalTimeHint({ date, startTime, endTime }: { date: string; startTime: string; endTime: string }) {
+  return <LocalTimeRange as="p" className="form-hint tz-hint" prefix="= " date={date} startTime={startTime} endTime={endTime} />;
 }
 
 type RequestFormProps = {
@@ -216,7 +215,7 @@ export function RequestForm({ ptoRemaining, plannedExtraHours = 0, editRequest, 
       </div>
       {editRequest ? <input type="hidden" name="requestId" value={editRequest.id} /> : null}
       <p className="form-hint">
-        All times are <strong>Pacific Time (PT)</strong>. The Cairo time is shown under each entry so you can double-check.
+        All requests are submitted in <strong>Pacific Time (PT)</strong>. The corresponding time in your local time zone is displayed below each entry for your convenience.
       </p>
       {state.status !== "idle" ? (
         <p className={`notice ${state.status === "error" ? "warning" : "success"}`}>{state.message}</p>
@@ -235,7 +234,7 @@ export function RequestForm({ ptoRemaining, plannedExtraHours = 0, editRequest, 
         {earnsPto ? "Reason (optional)" : "Reason"}
         <textarea
           name="reason"
-          placeholder={earnsPto ? "What the extra hours are for" : "Brief written request"}
+          placeholder={earnsPto ? "Briefly explain why you are requesting additional work hours." : "Briefly describe the reason for your time off."}
           defaultValue={editRequest?.reason ?? ""}
         />
       </label>
@@ -245,16 +244,17 @@ export function RequestForm({ ptoRemaining, plannedExtraHours = 0, editRequest, 
           <textarea
             name="workNote"
             maxLength={500}
-            placeholder="The task or project, or the day off these hours are for"
+            placeholder="Describe the tasks or projects associated with the additional work hours, or the time off these hours are intended to cover."
             defaultValue={editRequest?.workNote ?? ""}
           />
         </label>
       ) : null}
       {earnsPto ? (
         <p className="notice info">
-          Log extra hours {isAdmin ? "they" : "you"} already worked, or plan them ahead. Hours already worked are added to {isAdmin ? "their" : "your"} PTO
-          as soon as an admin approves them; planned hours are added once an admin marks the shift as worked.
-          They count for the calendar year they were worked in.
+          {isAdmin ? "Log" : "You may log"} extra hours already worked or schedule additional work hours in advance. Completed hours
+          will be credited to {isAdmin ? "the user's" : "your"} PTO balance upon administrative approval. Scheduled hours will be credited once
+          the shift has been completed and confirmed by an administrator. All earned PTO is applied to the calendar
+          year in which the additional hours were worked.
         </p>
       ) : (
       <>
@@ -294,7 +294,7 @@ export function RequestForm({ ptoRemaining, plannedExtraHours = 0, editRequest, 
           />
         </label>
       </div>
-      <CairoHint date={segmentDate} startTime={timeOff.startTime} endTime={timeOff.endTime} />
+      <LocalTimeHint date={segmentDate} startTime={timeOff.startTime} endTime={timeOff.endTime} />
       </>
       )}
       {legacyTooLate ? (
@@ -307,7 +307,7 @@ export function RequestForm({ ptoRemaining, plannedExtraHours = 0, editRequest, 
         <>
           <label className="checkbox-label">
             <input type="checkbox" name="usePriorYear" checked={usePriorYear} onChange={(event) => setUsePriorYear(event.target.checked)} />
-            Use {isAdmin ? "their" : "my"} {dateYear - 1} hours first for this January day off
+            Use {isAdmin ? "their" : "my"} {dateYear - 1} hours first for this January time off
           </label>
           {usePriorYear && priorKnown && requestedHours > 0 ? (
             <p className="notice info" aria-live="polite">
@@ -386,7 +386,7 @@ export function RequestForm({ ptoRemaining, plannedExtraHours = 0, editRequest, 
                     ))}
                   />
                 </label>
-                <CairoHint date={row.date} startTime={row.startTime} endTime={row.endTime} />
+                <LocalTimeHint date={row.date} startTime={row.startTime} endTime={row.endTime} />
               </div>
               {makeupRows.length > 1 ? (
                 <button

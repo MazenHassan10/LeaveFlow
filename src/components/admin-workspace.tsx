@@ -21,7 +21,7 @@ import { DropdownField } from "./dropdown-field";
 
 const TAB_LABELS: Record<AdminTab, string> = {
   requests: "Requests",
-  makeups: "Shifts to mark",
+  makeups: "Shifts to confirm",
   people: "People",
   allowances: "PTO allowances",
 };
@@ -79,9 +79,9 @@ export function AdminWorkspace({ snapshot, viewerId, now, initialTab }: AdminWor
   };
 
   const cards = [
-    { label: "Requests to decide", value: counts.requestsToDecide, urgent: counts.requestsToDecide > 0, go: () => { setRequestView("Pending"); openTab("requests"); } },
-    { label: "Shifts to mark", value: counts.makeupsToMark, urgent: counts.makeupsToMark > 0, go: () => openTab("makeups") },
-    { label: "New sign-ups", value: counts.newSignups, urgent: counts.newSignups > 0, go: () => openTab("people") },
+    { label: "Pending requests", value: counts.requestsToDecide, urgent: counts.requestsToDecide > 0, go: () => { setRequestView("Pending"); openTab("requests"); } },
+    { label: "Shifts to confirm", value: counts.makeupsToMark, urgent: counts.makeupsToMark > 0, go: () => openTab("makeups") },
+    { label: "New users", value: counts.newSignups, urgent: counts.newSignups > 0, go: () => openTab("people") },
     { label: counts.offLabel, value: counts.offCount, urgent: false, go: () => { setRequestView("Approved"); openTab("requests"); } },
   ];
 

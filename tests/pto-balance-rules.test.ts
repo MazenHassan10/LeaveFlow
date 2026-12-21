@@ -37,7 +37,7 @@ const balance = async () => (await getSnapshot()).balances[employee.id];
 
 // An employee can ask for more than the balance; the admin's approval is where it is refused.
 await createTimeOffRequest(employee, form("PTO", `${year}-12-01`, "09:00", "20:00"));
-await assert.rejects(async () => setRequestStatus(admin, (await find(`PTO ${year}-12-01`)).id, "Approved"), /needs 11h of PTO but only 10h is left/);
+await assert.rejects(async () => setRequestStatus(admin, (await find(`PTO ${year}-12-01`)).id, "Approved"), /requires 11 hours, but only 10 hours are available/);
 
 // Two 8h requests can each be submitted (only approved PTO counts), but approval enforces the balance.
 await createTimeOffRequest(employee, form("PTO", `${year}-12-02`, "09:00", "17:00"));
@@ -46,12 +46,12 @@ await setRequestStatus(admin, (await find(`PTO ${year}-12-02`)).id, "Approved");
 assert.equal((await balance()).usedHours, 8);
 assert.equal((await balance()).remainingHours, 2);
 const secondId = (await find(`PTO ${year}-12-03`)).id;
-await assert.rejects(() => setRequestStatus(admin, secondId, "Approved"), /needs 8h of PTO but only 2h is left/);
+await assert.rejects(() => setRequestStatus(admin, secondId, "Approved"), /requires 8 hours, but only 2 hours are available/);
 assert.equal((await find(`PTO ${year}-12-03`)).status, "Pending", "a refused approval must not change the request");
 
 // A later request is accepted too, and refused at approval against the reduced balance.
 await createTimeOffRequest(employee, form("PTO", `${year}-12-04`, "09:00", "12:00"));
-await assert.rejects(async () => setRequestStatus(admin, (await find(`PTO ${year}-12-04`)).id, "Approved"), /only 2h is left/);
+await assert.rejects(async () => setRequestStatus(admin, (await find(`PTO ${year}-12-04`)).id, "Approved"), /only 2 hours are available/);
 
 // Additional time off with a make-up plan does not use PTO, so it is never blocked by the balance.
 await createTimeOffRequest(employee, form("Additional Time Off", `${year}-12-07`, "09:00", "17:00", [`${year}-12-12`, "09:00", "17:00"]));

@@ -117,7 +117,7 @@ await deleteRequest(admin, logged.id);
 const bigPto = () => timeOff("PTO", "2027-03-10", "09:00", "21:00");
 const approve = async (reason: string) => setRequestStatus(admin, (await find(reason)).id, "Approved");
 await createTimeOffRequest(employee, bigPto());
-await assert.rejects(() => approve("PTO 2027-03-10"), /needs 12h of PTO but only 8h is left for 2027.*extra hours/);
+await assert.rejects(() => approve("PTO 2027-03-10"), /requires 12 hours, but only 8 hours are available for 2027.*extra hours/);
 
 await createTimeOffRequest(employee, extraHours("campaign launch", [["2027-03-01", "17:00", "19:00"], ["2027-03-02", "17:00", "19:00"]]));
 const extra = await find("campaign launch");
@@ -131,7 +131,7 @@ assert.equal((await createTimeOffRequest(employee, extraHours("campaign launch",
 
 // Approved but not yet worked: nothing is earned.
 await setRequestStatus(admin, extra.id, "Approved");
-await assert.rejects(() => approve("PTO 2027-03-10"), /only 8h is left/);
+await assert.rejects(() => approve("PTO 2027-03-10"), /only 8 hours are available/);
 
 // Worked and marked: the hours join the 2027 PTO balance.
 const afterShifts = new Date("2027-03-03T12:00:00-08:00");
@@ -140,7 +140,7 @@ await approve("PTO 2027-03-10");
 
 // The balance is now 0h, so nothing more fits, and the earned hours can't be taken back.
 await createTimeOffRequest(employee, timeOff("PTO", "2027-03-11", "09:00", "10:00"));
-await assert.rejects(() => approve("PTO 2027-03-11"), /only 0h is left/);
+await assert.rejects(() => approve("PTO 2027-03-11"), /only 0 hours are available/);
 await assert.rejects(() => verifyMakeup(admin, extra.makeupEntries[0].id, "Not Worked", afterShifts), /already been used in 2027/);
 assert.equal((await find("campaign launch")).makeupEntries[0].verificationStatus, "Worked");
 await assert.rejects(() => deleteRequest(admin, extra.id), /already been used in 2027/);
@@ -148,12 +148,12 @@ assert.ok(await find("campaign launch"), "a refused delete keeps the request");
 
 // Earned hours are yearly: 2027 hours do nothing for 2028.
 await createTimeOffRequest(employee, timeOff("PTO", "2028-01-05", "09:00", "19:00"));
-await assert.rejects(() => approve("PTO 2028-01-05"), /only 8h is left for 2028/);
+await assert.rejects(() => approve("PTO 2028-01-05"), /only 8 hours are available for 2028/);
 
 // Once the PTO is removed, the extra hours can be un-marked again.
 await deleteRequest(admin, (await find("PTO 2027-03-10")).id);
 await verifyMakeup(admin, extra.makeupEntries[0].id, "Not Worked", afterShifts);
 await createTimeOffRequest(employee, bigPto());
-await assert.rejects(() => approve("PTO 2027-03-10"), /only 10h is left/);
+await assert.rejects(() => approve("PTO 2027-03-10"), /only 10 hours are available/);
 
 console.log("Extra hours (earned PTO) tests passed.");

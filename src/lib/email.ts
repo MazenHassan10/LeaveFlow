@@ -586,7 +586,7 @@ function reminderWhen(date: string, daysAhead: number) {
 }
 
 function eventTypeLabel(event: ReportCalendarEvent) {
-  return event.type === "off" ? "Off" : shiftKindLabel(event.requestType);
+  return event.type === "off" ? "Time off" : shiftKindLabel(event.requestType);
 }
 
 export function buildAdminReminderEmail(admin: UserProfile, date: string, events: ReportCalendarEvent[], daysAhead = 1): EmailMessage {

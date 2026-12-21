@@ -119,7 +119,7 @@ function PersonRow({ profile, isSelf }: { profile: UserProfile; isSelf: boolean 
         <span className="person-name">
           <strong title={profile.fullName}>{profile.fullName}</strong>
           {isSelf ? <span className="you-tag">You</span> : null}
-          {isNew ? <span className="you-tag new-tag">New sign-up</span> : null}
+          {isNew ? <span className="you-tag new-tag">New user</span> : null}
         </span>
         <small>{profile.email}</small>
       </span>

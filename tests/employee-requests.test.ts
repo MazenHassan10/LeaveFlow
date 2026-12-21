@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import type { UserProfile } from "../src/lib/app-data";
 import { buildNewRequestEmail } from "../src/lib/email";
-import { formatPacificRangeIn, formatPacificTimeIn } from "../src/lib/app-time";
+import { formatPacificRangeIn, formatPacificRangeLocal, formatPacificTimeIn } from "../src/lib/app-time";
 
 process.env.DATABASE_URL = "";
 
@@ -94,7 +94,7 @@ await updatePtoAllowance(admin, bob.id, 4);
 await createTimeOffRequest(bob, form("PTO", "bob pto", "2026-12-03", "09:00", "11:00"));
 const bobPtoId = (await byReason("bob pto")).id;
 await updatePendingRequest(bob, bobPtoId, form("PTO", "bob pto", "2026-12-03", "09:00", "17:00"));
-await assert.rejects(() => setRequestStatus(admin, bobPtoId, "Approved"), /needs 8h of PTO but only 4h is left/);
+await assert.rejects(() => setRequestStatus(admin, bobPtoId, "Approved"), /requires 8 hours, but only 4 hours are available/);
 await updatePendingRequest(bob, bobPtoId, form("PTO", "bob pto", "2026-12-03", "09:00", "11:00"));
 
 // --- Grouping and the Upcoming list ---
@@ -112,11 +112,15 @@ assert.deepEqual(upcoming.map((e) => `${e.type}:${e.date}`), ["off:2026-12-15", 
 assert.deepEqual(buildUpcomingEvents(aliceSnapshot, "2026-12-16").map((e) => e.date), ["2026-12-20", "2026-12-21"], "past days drop off");
 assert.equal(buildUpcomingEvents(aliceSnapshot, "2026-10-01", 30).length, 0, "outside the 30-day window");
 
-// --- Pacific -> Cairo, across both daylight-saving changes ---
-assert.equal(formatPacificTimeIn("2026-10-28", "09:00"), "7:00 PM Cairo");
-assert.equal(formatPacificTimeIn("2026-10-30", "09:00"), "6:00 PM Cairo");
-assert.equal(formatPacificRangeIn("2026-11-08", "09:00", "17:00"), "7:00 PM – 3:00 AM Cairo (+1 day)");
-assert.equal(formatPacificRangeIn("", "09:00", "17:00"), "");
+// --- Pacific -> the viewer's local time, across both daylight-saving changes (Cairo as the example) ---
+const cairoZone = "Africa/Cairo";
+assert.equal(formatPacificTimeIn("2026-10-28", "09:00", cairoZone), "7:00 PM Local time");
+assert.equal(formatPacificTimeIn("2026-10-30", "09:00", cairoZone), "6:00 PM Local time");
+assert.equal(formatPacificRangeIn("2026-11-08", "09:00", "17:00", cairoZone), "7:00 PM – 3:00 AM Local time (+1 day)");
+assert.equal(formatPacificRangeIn("", "09:00", "17:00", cairoZone), "");
+assert.equal(formatPacificRangeLocal("2026-11-08", "09:00", "17:00", cairoZone), "7:00 PM – 3:00 AM Local time (+1 day)");
+assert.equal(formatPacificRangeLocal("2026-11-08", "09:00", "17:00", "America/Los_Angeles"), "", "Pacific viewers get no second line");
+assert.equal(formatPacificRangeLocal("2026-11-08", "09:00", "17:00", "America/New_York"), "12:00 PM – 8:00 PM Local time");
 
 // --- Admin emails for edits and cancellations ---
 const request = (await getSnapshot()).requests.find((r) => r.id === exam.id)!;

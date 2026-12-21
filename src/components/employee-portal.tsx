@@ -40,7 +40,7 @@ export function EmployeePortal({
     <section id="employee" className="page-section">
       <PageHeader
         eyebrow="Employee portal"
-        title="Request time off"
+        title="Request Time Off"
         metric={`${balance.remainingHours}h`}
         metricLabel="PTO left"
       />
@@ -62,9 +62,11 @@ export function EmployeePortal({
             remaining={balance.remainingHours}
           />
           <p className="form-hint">
-            PTO is the only kind of time off from January 1, 2027. Need more than your balance? Log extra hours
-            and they are added to your PTO for that year once approved and worked. Hours left at the end of the year
-            can still pay for a day off in January, if you request it before December 31.
+            Beginning January 1, 2027, all time off will be managed through Paid Time Off (PTO). If you need
+            additional time off beyond your available balance, you may earn extra PTO by logging additional work
+            hours. Once approved and worked, these hours will be added to your PTO balance for the current calendar
+            year. Any remaining PTO at year-end may be used for time off in January of the following year, provided
+            the request is submitted before December 31.
           </p>
           <h2>My requests</h2>
           {groups.pending.length ? (

@@ -85,7 +85,7 @@ assert.equal((await balance()).remainingHours, 0, "last year is used up");
 await createTimeOffRequest(sara, pto("too-much", `${nextYear}-01-12`, "09:00", "14:00"));
 await assert.rejects(
   async () => setRequestStatus(admin, (await find("too-much")).id, "Approved"),
-  new RegExp(`needs 5h of PTO but only 4h is left for ${nextYear}`)
+  new RegExp(`requires 5 hours, but only 4 hours are available for ${nextYear}`)
 );
 
 // "plain" lined up 2h from last year, but those hours have since been used and none are planned:
@@ -106,7 +106,7 @@ await createTimeOffRequest(omar, pto("jan-omar-off", `${nextYear}-01-05`, "09:00
 const off = await find("jan-omar-off");
 assert.equal(off.priorYearHours, 1);
 // ...but it can only be approved once the shift is worked and marked.
-await assert.rejects(() => setRequestStatus(admin, off.id, "Approved"), /have to be worked and marked first/);
+await assert.rejects(() => setRequestStatus(admin, off.id, "Approved"), /must be completed and marked as Worked/);
 assert.equal((await find("jan-omar-off")).status, "Pending");
 await verifyMakeup(admin, push.makeupEntries[0].id, "Worked", new Date(`${nextYear}-01-01T12:00:00-08:00`));
 await setRequestStatus(admin, off.id, "Approved");

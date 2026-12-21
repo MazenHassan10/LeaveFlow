@@ -11,7 +11,7 @@ export function AdminDashboard({ snapshot, viewerId, initialTab = "requests" }: 
 }) {
   return (
     <section id="admin" className="page-section">
-      <PageHeader eyebrow="Admin dashboard" title="Needs your attention" />
+      <PageHeader eyebrow="Admin dashboard" title="Administrative overview" />
       <AdminWorkspace snapshot={snapshot} viewerId={viewerId} now={losAngelesDateTime()} initialTab={initialTab} />
     </section>
   );

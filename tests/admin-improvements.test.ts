@@ -129,7 +129,7 @@ assert.deepEqual(adam.slice(4), [4, 8, 0, 12, 9, 8, 0, 1, 44, 0, 0, 0, 0, 0]);
 assert.equal(summary.some((row) => row[0] === "Owner"), false, "owner account excluded");
 
 const detail = buildDetailRows(snapshot, "2026-11");
-assert.deepEqual(detail.slice(1).map((row) => `${row[0]} ${row[4]}`), ["2026-11-02 Day off", "2026-11-04 Day off", "2026-11-08 Make-up", "2026-11-09 Make-up"]);
+assert.deepEqual(detail.slice(1).map((row) => `${row[0]} ${row[4]}`), ["2026-11-02 Time off", "2026-11-04 Time off", "2026-11-08 Make-up", "2026-11-09 Make-up"]);
 assert.equal(detail[4][9], "Not yet marked");
 
 const csv = toCsv(summary);

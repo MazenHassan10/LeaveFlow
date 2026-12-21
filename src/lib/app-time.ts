@@ -118,9 +118,8 @@ export function formatTimeRange12Hour(startTime: string, endTime: string) {
   return `${formatTime12Hour(startTime)}-${formatTime12Hour(endTime)}`;
 }
 
-// Many employees work from Egypt, so request times (always Pacific) are also shown in Cairo time.
-export const SECONDARY_TIME_ZONE = "Africa/Cairo";
-export const SECONDARY_TIME_ZONE_LABEL = "Cairo";
+// Request times are always Pacific; they are also shown in the viewer's own time zone under this label.
+export const LOCAL_TIME_LABEL = "Local time";
 
 export function formatWeekdayDateLabel(date: string) {
   const [year, month, day] = date.split("-").map(Number);
@@ -179,17 +178,27 @@ function dayOffsetSuffix(offset: number) {
   return ` (${offset > 0 ? "+" : ""}${offset} day${Math.abs(offset) === 1 ? "" : "s"})`;
 }
 
-// A Pacific time on a Pacific date shown in another zone, e.g. "3:00 AM Cairo (+1 day)". DST-aware.
-export function formatPacificTimeIn(date: string, time: string, timeZone = SECONDARY_TIME_ZONE, label = SECONDARY_TIME_ZONE_LABEL) {
+// A Pacific time on a Pacific date shown in another zone, e.g. "3:00 AM Local time (+1 day)". DST-aware.
+export function formatPacificTimeIn(date: string, time: string, timeZone: string, label = LOCAL_TIME_LABEL) {
   const converted = convertPacificTime(date, time, timeZone);
   if (!converted) return "";
   return `${converted.time} ${label}${dayOffsetSuffix(converted.dayOffset)}`;
 }
 
-// A Pacific time range shown in another zone, e.g. "7:00 PM – 3:00 AM Cairo (+1 day)".
-export function formatPacificRangeIn(date: string, startTime: string, endTime: string, timeZone = SECONDARY_TIME_ZONE, label = SECONDARY_TIME_ZONE_LABEL) {
+// A Pacific time range shown in another zone, e.g. "7:00 PM – 3:00 AM Local time (+1 day)".
+export function formatPacificRangeIn(date: string, startTime: string, endTime: string, timeZone: string, label = LOCAL_TIME_LABEL) {
   const start = convertPacificTime(date, startTime, timeZone);
   const end = convertPacificTime(date, endTime, timeZone);
   if (!start || !end) return "";
   return `${start.time}${dayOffsetSuffix(start.dayOffset)} – ${end.time} ${label}${dayOffsetSuffix(end.dayOffset)}`;
+}
+
+// The same range in the viewer's zone, or "" when their clock already matches Pacific for it.
+export function formatPacificRangeLocal(date: string, startTime: string, endTime: string, timeZone: string) {
+  const start = convertPacificTime(date, startTime, timeZone);
+  const end = convertPacificTime(date, endTime, timeZone);
+  if (!start || !end) return "";
+  const samePacific = !start.dayOffset && !end.dayOffset
+    && start.time === formatTime12Hour(startTime) && end.time === formatTime12Hour(endTime);
+  return samePacific ? "" : formatPacificRangeIn(date, startTime, endTime, timeZone);
 }

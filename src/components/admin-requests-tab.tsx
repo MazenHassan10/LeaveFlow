@@ -203,7 +203,7 @@ function PendingRow({ request, isOwn, checked, onCheck, ptoRemaining, plannedExt
           {headline.map((block) => (
             <span key={block.id}>
               <strong>{formatWeekdayDateLabel(block.date)}</strong> · {formatTimeRange12Hour(block.startTime, block.endTime)} PT · {block.hours}h
-              {extra ? (shiftHasEnded(block.date, block.endTime) ? " · already over, counts when approved" : " · upcoming, mark after it's worked") : ""}
+              {extra ? (shiftHasEnded(block.date, block.endTime) ? " · Shift ended. Hours are credited upon approval." : " · Upcoming shift. Confirm once completed.") : ""}
             </span>
           ))}
           <span className="pill-row">
@@ -215,7 +215,7 @@ function PendingRow({ request, isOwn, checked, onCheck, ptoRemaining, plannedExt
         {priorYearSplitLabel(request) ? <small>Charged: {priorYearSplitLabel(request)}</small> : null}
         {request.workNote ? <small>Working on: {request.workNote}</small> : null}
         {extra ? (
-          <small>Adds {request.totalMakeupHours}h of PTO. Shifts already over are counted as worked when you approve.</small>
+          <small>Adds {request.totalMakeupHours}h of PTO. Shifts that have ended are marked as Worked upon approval.</small>
         ) : firstMakeup ? (
           <small>
             Make-up: {formatWeekdayDateLabel(firstMakeup.date)} {formatTimeRange12Hour(firstMakeup.startTime, firstMakeup.endTime)}

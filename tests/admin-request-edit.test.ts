@@ -88,7 +88,7 @@ assert.equal((await balance(eli.id)).remainingHours, 6);
 // Growing past the allowance is refused (needs 12h, has 6h + its own 4h = 10h).
 await assert.rejects(
   () => adminUpdateRequest(admin, eliTrip.id, form("PTO", "eli trip", "2026-12-03", "06:00", "18:00")),
-  /needs 12h of PTO but only 10h is left/
+  /requires 12 hours, but only 10 hours are available/
 );
 // Switching it to Additional Time Off takes it off the PTO balance.
 await adminUpdateRequest(admin, eliTrip.id, form("Additional Time Off", "eli trip", "2026-12-03", "09:00", "13:00", [["2026-12-06", "09:00", "13:00"]]));

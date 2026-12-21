@@ -108,7 +108,7 @@ export function ReportsWorkspace({ snapshot, month, thisMonth, today, initialVie
             </a>
             <a href={`/api/export?month=${month}&type=detail`} download>
               <strong>Detail CSV</strong>
-              <small>Every day off, extra-hours and make-up shift</small>
+              <small>All time off, extra hours and make-up shifts</small>
             </a>
           </div>
         </details>
@@ -136,9 +136,9 @@ export function ReportsWorkspace({ snapshot, month, thisMonth, today, initialVie
           <small>{totals.earnedHours}h PTO earned · {totals.notWorkedCount} not worked</small>
         </div>
         <Link className={`attention-card${totals.toMark ? " is-urgent" : ""}`} href="/admin?tab=makeups">
-          <span>Still to mark</span>
+          <span>Still to confirm</span>
           <strong>{totals.toMark}</strong>
-          <small>{totals.toMark ? "Mark them in Admin" : "All caught up"}</small>
+          <small>{totals.toMark ? "Confirm them in Admin" : "All caught up"}</small>
         </Link>
       </div>
 

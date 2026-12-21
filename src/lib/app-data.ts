@@ -1107,8 +1107,8 @@ async function resolvePriorYearHours(
   const prior = roundHours(Math.min(payload.requestedHours, Math.max(priorAvailable, 0)));
   if (options.enforce && roundHours(payload.requestedHours - prior) > available) {
     throw new Error(prior > 0
-      ? `This needs ${payload.requestedHours}h of PTO but only ${prior}h is left from ${year - 1} and ${Math.max(available, 0)}h for ${year}. ` +
-        "More PTO has to be earned first by working approved extra hours."
+      ? `Insufficient PTO balance. This request requires ${hoursText(payload.requestedHours)}, but only ${hoursText(prior)} from ${year - 1} and ${hoursText(Math.max(available, 0))} for ${year} are available. ` +
+        "Additional PTO must first be earned by working approved extra hours."
       : insufficientPtoMessage(payload.requestedHours, available, year));
   }
   return prior;
@@ -1120,8 +1120,8 @@ function employeePayload(payload: RequestPayload): RequestPayload {
 }
 
 function priorYearNotReadyMessage(prior: number, remaining: number, year: number) {
-  return `This uses ${prior}h from ${year} but only ${Math.max(remaining, 0)}h is there right now. ` +
-    "Planned extra hours have to be worked and marked first.";
+  return `This request uses ${hoursText(prior)} from ${year}, but only ${hoursText(Math.max(remaining, 0))} are available. ` +
+    "The associated additional work hours must be completed and marked as Worked before this request can be approved.";
 }
 
 async function ptoHoursByYear(db: Queryable, requestId: string) {
@@ -1144,8 +1144,12 @@ async function remainingPto(db: Queryable, employeeId: string, year: number) {
 }
 
 function insufficientPtoMessage(needed: number, remaining: number, year: number) {
-  return `This needs ${needed}h of PTO but only ${Math.max(remaining, 0)}h is left for ${year}. ` +
-    "More PTO has to be earned first by working approved extra hours.";
+  return `Insufficient PTO balance. This request requires ${hoursText(needed)}, but only ${hoursText(Math.max(remaining, 0))} are available for ${year}. ` +
+    "Additional PTO must first be earned by working approved extra hours.";
+}
+
+function hoursText(hours: number) {
+  return `${hours} hour${hours === 1 ? "" : "s"}`;
 }
 
 function earnedPtoInUseMessage(year: number) {
@@ -1683,7 +1687,7 @@ export async function setRequestStatus(
   if (!pool) {
     const request = memory.requests.find((item) => item.id === requestId);
     if (!request) return;
-    if (request.employeeId === actor.id) throw new Error("You cannot approve your own request.");
+    if (request.employeeId === actor.id) throw new Error("Self-approval is not permitted. Another authorized administrator must review and approve this request.");
     if (request.status !== "Pending") throw new Error("This request has already been decided.");
     const isPtoApproval = status === "Approved" && request.requestType === "PTO";
     const hoursByYear = isPtoApproval ? memoryPtoHoursByYear(request) : new Map<number, number>();
@@ -1740,7 +1744,7 @@ export async function setRequestStatus(
     }
     if (request.rows[0].employee_id === actor.id) {
       await client.query("rollback");
-      throw new Error("You cannot approve your own request.");
+      throw new Error("Self-approval is not permitted. Another authorized administrator must review and approve this request.");
     }
     if (request.rows[0].status !== "Pending") {
       await client.query("rollback");

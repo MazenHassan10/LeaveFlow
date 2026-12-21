@@ -13,13 +13,13 @@ type Filter = "all" | MakeupState;
 
 const FILTERS: Array<{ value: Filter; label: string }> = [
   { value: "all", label: "All" },
-  { value: "toMark", label: "To mark" },
+  { value: "toMark", label: "To confirm" },
   { value: "upcoming", label: "Upcoming" },
   { value: "worked", label: "Worked" },
   { value: "notWorked", label: "Not worked" },
 ];
 const STATE_LABELS: Record<MakeupState, string> = {
-  toMark: "To mark",
+  toMark: "To confirm",
   upcoming: "Upcoming",
   worked: "Worked",
   notWorked: "Not worked",
@@ -65,7 +65,7 @@ export function ReportMakeupTab({ rows, today, monthName }: { rows: MonthPersonR
                 {row.extraWorkedHours ? ` · ${row.extraWorkedHours}h PTO earned` : ""}
               </span>
               <span className="pill-row">
-                {row.toMark ? <StatusBadge value={`${row.toMark} to mark`} /> : null}
+                {row.toMark ? <StatusBadge value={`${row.toMark} to confirm`} /> : null}
                 {row.notWorkedCount ? <StatusBadge value={`${row.notWorkedCount} not worked`} /> : null}
               </span>
             </header>

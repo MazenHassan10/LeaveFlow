@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { buildMonthDays, groupEventsByDate, type ReportCalendarEvent } from "@/src/lib/report-calendar";
-import { formatDateLabelInLosAngeles, formatPacificRangeIn, formatTimeRange12Hour, formatWeekdayDateLabel } from "@/src/lib/app-time";
+import { formatDateLabelInLosAngeles, formatTimeRange12Hour, formatWeekdayDateLabel } from "@/src/lib/app-time";
 import { requestTypeLabel, shiftKindLabel } from "@/src/lib/pto";
 import { cn } from "@/src/lib/utils";
 import { Badge } from "./ui/badge";
+import { LocalTimeRange } from "./local-time";
 import { StatusBadge } from "./status-badge";
 import { IconX } from "./icons";
 
@@ -27,7 +28,7 @@ function roundHours(value: number) {
 }
 
 function typeLabel(event: ReportCalendarEvent) {
-  return event.type === "off" ? "Off" : shiftKindLabel(event.requestType);
+  return event.type === "off" ? "Time off" : shiftKindLabel(event.requestType);
 }
 
 function timeRange(event: ReportCalendarEvent) {
@@ -44,9 +45,8 @@ function EventBadge({ event }: { event: ReportCalendarEvent }) {
 }
 
 // Full details for one entry: used by the day panel and the phone list.
-// Personal calendars skip the name (it is always you) and add the Cairo time.
+// Personal calendars skip the name (it is always you) and add the viewer's local time.
 function EventDetail({ event, personal }: { event: ReportCalendarEvent; personal: boolean }) {
-  const cairo = personal ? formatPacificRangeIn(event.date, event.startTime, event.endTime) : null;
   return (
     <div className={`calendar-detail calendar-pin-${event.type}`}>
       <div className="calendar-detail-head">
@@ -55,7 +55,7 @@ function EventDetail({ event, personal }: { event: ReportCalendarEvent; personal
         {event.makeupStatus ? <StatusBadge value={event.makeupStatus === "Pending" ? "Not marked" : event.makeupStatus} /> : null}
       </div>
       <span>{personal ? `${event.hours}h` : `${timeRange(event)} PT · ${event.hours}h`}</span>
-      {cairo ? <small>{cairo}</small> : null}
+      {personal ? <LocalTimeRange date={event.date} startTime={event.startTime} endTime={event.endTime} /> : null}
       <small>{requestTypeLabel(event.requestType)}{event.reason ? ` · ${event.reason}` : ""}</small>
     </div>
   );
@@ -182,8 +182,8 @@ export function ReportCalendar({ month, today, events, shortNames, personal = fa
                 }),
                 totals.off || totals.makeup ? (
                   <div className="calendar-week-total" key={`total-${week[0]}`}>
-                    {totals.off ? <span>Off {totals.off}h</span> : null}
-                    {totals.makeup ? <span>Extra/make-up {totals.makeup}h</span> : null}
+                    {totals.off ? <span>Time off {totals.off}h</span> : null}
+                    {totals.makeup ? <span>Extra hours and make-up hours {totals.makeup}h</span> : null}
                   </div>
                 ) : null,
               ];

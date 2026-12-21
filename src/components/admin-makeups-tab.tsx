@@ -28,8 +28,8 @@ export function AdminMakeupsTab({ rows }: { rows: { due: MakeupRow[]; upcoming: 
   return (
     <div className="makeups-tab">
       <p className="form-hint">
-        Extra-hours and make-up shifts that have already happened and still need marking. Oldest first.
-        Marking extra hours as worked adds them to that person&apos;s PTO.
+        Extra hours and make-up shifts that have ended and are awaiting confirmation, oldest first.
+        Marking extra hours as Worked credits them to the user&apos;s PTO balance.
       </p>
       {selectable.length > 1 ? (
         <label className="checkbox-label makeups-select-all">
@@ -38,13 +38,13 @@ export function AdminMakeupsTab({ rows }: { rows: { due: MakeupRow[]; upcoming: 
         </label>
       ) : null}
       {rows.due.length ? (
-        <div className="data-table makeup-table" role="table" aria-label="Shifts to mark">
+        <div className="data-table makeup-table" role="table" aria-label="Shifts to confirm">
           <div className="data-row data-head" role="row">
             <span role="columnheader"><span className="sr-only">Select</span></span>
             <span role="columnheader">Employee</span>
             <span role="columnheader">Shift (PT)</span>
             <span role="columnheader">Hours</span>
-            <span role="columnheader" className="align-end">Mark</span>
+            <span role="columnheader" className="align-end">Confirm shift</span>
           </div>
           {rows.due.map((row) => (
             <div className="data-row" role="row" key={row.entry.id}>

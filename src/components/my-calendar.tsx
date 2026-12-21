@@ -35,8 +35,8 @@ export function MyCalendar({ profile, snapshot, month }: { profile: UserProfile;
           {month !== thisMonth ? <Link className="btn-ghost compact" href={monthHref(thisMonth)}>This month</Link> : null}
         </div>
         <p className="my-calendar-totals">
-          <span>Off <strong>{offHours}h</strong></span>
-          <span>Extra/make-up <strong>{makeupHours}h</strong></span>
+          <span>Time off <strong>{offHours}h</strong></span>
+          <span>Extra hours and make-up hours <strong>{makeupHours}h</strong></span>
         </p>
       </div>
       <ReportCalendar month={month} today={today} events={events} personal />
