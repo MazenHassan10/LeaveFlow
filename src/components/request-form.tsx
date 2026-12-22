@@ -323,8 +323,8 @@ export function RequestForm({ ptoRemaining, plannedExtraHours = 0, editRequest, 
       {isAdmin && requestType === "PTO" && dateYear === balanceYear ? (
         <p className={`notice ${exceedsPto ? "warning" : "info"}`} role={exceedsPto ? "alert" : undefined}>
           {exceedsPto
-            ? `This needs ${requestedHours}h of PTO but ${isAdmin ? "they" : "you"} only have ${ptoRemaining}h left, so it will be refused. More PTO is earned by working approved extra hours first.`
-            : `${isAdmin ? "They have" : "You have"} ${ptoRemaining}h of PTO left this year${isAdmin && editRequest?.status === "Approved" && editRequest.requestType === "PTO" ? ", counting this request's own hours" : ""}.`}
+            ? `This needs ${requestedHours}h of PTO but ${isAdmin ? "they" : "you"} only have ${ptoRemaining}h remaining, so it will be refused. More PTO is earned by working approved extra hours first.`
+            : `${isAdmin ? "They have" : "You have"} ${ptoRemaining}h of PTO remaining this year${isAdmin && editRequest?.status === "Approved" && editRequest.requestType === "PTO" ? ", counting this request's own hours" : ""}.`}
         </p>
       ) : null}
       {hasShiftRows ? (

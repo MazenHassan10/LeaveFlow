@@ -42,7 +42,7 @@ export function EmployeePortal({
         eyebrow="Employee portal"
         title="Request Time Off"
         metric={`${balance.remainingHours}h`}
-        metricLabel="PTO left"
+        metricLabel="PTO remaining"
       />
       {justUpdated ? <p className="notice success">Request updated. Admins have been notified.</p> : null}
       <div className="grid two">
@@ -66,7 +66,7 @@ export function EmployeePortal({
             additional time off beyond your available balance, you may earn extra PTO by logging additional work
             hours. Once approved and worked, these hours will be added to your PTO balance for the current calendar
             year. Any remaining PTO at year-end may be used for time off in January of the following year, provided
-            the request is submitted before December 31.
+            the request is submitted by December 31.
           </p>
           <h2>My requests</h2>
           {groups.pending.length ? (

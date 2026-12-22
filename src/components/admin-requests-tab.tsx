@@ -102,7 +102,7 @@ export function AdminRequestsTab({ snapshot, filters, viewerId, today, now, view
                       <span>
                         {group.reason ? `${group.reason} · ` : ""}
                         {group.requests.length} request{group.requests.length === 1 ? "" : "s"}
-                        {group.offHours ? ` · ${group.offHours}h off` : ""}
+                        {group.offHours ? ` · ${group.offHours}h time off` : ""}
                         {group.makeupHours ? ` · ${group.makeupHours}h make-up` : ""}
                         {group.extraHours ? ` · ${group.extraHours}h extra` : ""}
                       </span>

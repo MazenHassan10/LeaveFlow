@@ -22,7 +22,7 @@ export function MyCalendar({ profile, snapshot, month }: { profile: UserProfile;
 
   return (
     <section id="my-calendar" className="page-section my-calendar">
-      <PageHeader eyebrow="Employee portal" title="My calendar" />
+      <PageHeader eyebrow="Employee portal" title="My Calendar" />
       <div className="report-month-bar" role="group" aria-label="Calendar month">
         <div className="report-month-nav">
           <Link className="btn-ghost compact icon-only month-step" href={monthHref(addMonths(month, -1))} aria-label={`Previous month, ${monthLabel(addMonths(month, -1))}`}>

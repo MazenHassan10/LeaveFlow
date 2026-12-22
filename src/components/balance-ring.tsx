@@ -92,7 +92,7 @@ export function BalanceRing({ used, total, earned = 0, remaining }: { used: numb
         </svg>
         <div className="ring-value">
           <strong>{remaining}h</strong>
-          <span>left</span>
+          <span>remaining</span>
         </div>
       </div>
       <div className="balance-stats">

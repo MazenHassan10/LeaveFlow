@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>LeaveFlow SOP</title><link rel="stylesheet" href="doc.css"><style>html{font-size:10pt}td{padding:7px 12px}.dark .cards b{display:block;margin:3px 0 1px}.tight td{padding:4px 12px}.tight th{padding:7px 12px}.dark .cards>div{padding:8px 12px}ol.steps li{padding-bottom:6px}</style></head><body>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>LeaveFlow SOP</title><link rel="stylesheet" href="doc.css"><style>html{font-size:10pt}td{padding:7px 12px}.dark .cards b{display:block;margin:3px 0 1px}.tight td{padding:4px 12px}.tight th{padding:7px 12px}.dark .cards>div{padding:8px 12px}ol.steps li{padding-bottom:6px}.xt{font-size:9pt}.xt td{padding:1.5px 12px!important}.xt th{padding:5px 12px!important}.compact{font-size:9.5pt}.compact ol.steps li{padding-bottom:3px}.compact li{margin-bottom:2px}.compact h3{margin-top:12px}</style></head><body>
 <div class="cover">
 <p class="eyebrow">Standard operating procedure</p>
 <h1>LeaveFlow</h1>
@@ -17,7 +17,7 @@
 <p class="intro">Employees use LeaveFlow to request time off and log additional work hours. Administrators review requests, confirm completed shifts, and manage annual PTO allowances. LeaveFlow automatically calculates PTO balances based on approved requests and confirmed additional work hours.</p>
 <h3>User Roles and Permissions</h3>
 <table class="tight"><tr><th>Role</th><th>Permissions</th><th>Accessible screens</th></tr>
-<tr><td>Employee</td><td>Request time off, log additional work hours, and edit or cancel their own pending requests.</td><td>My time off, My calendar</td></tr>
+<tr><td>Employee</td><td>Request time off, log additional work hours, and edit or cancel their own pending requests.</td><td>My Time Off, My Calendar</td></tr>
 <tr><td>Manager</td><td>Has the same permissions as an administrator while maintaining an individual PTO balance.</td><td>All</td></tr>
 <tr><td>Admin</td><td>Activate users, review and process requests, confirm completed shifts, manage PTO allowances, and access reports.</td><td>All</td></tr>
 <tr><td>Pending user</td><td>Has signed in but is awaiting account activation.</td><td>Access pending</td></tr></table>
@@ -57,7 +57,7 @@
 
 <section>
 <h3 style="margin-top:0">Manage PTO Allowances</h3>
-<figure><div class="frame tail" style="--ar:2032/640"><img src="/Users/mazenhassan/Documents/LeaveFlow/output/playwright/leaveflow-2027/09-admin-allowances.png"></div><figcaption>Admin dashboard: PTO allowances tab displaying individual annual allowances and PTO balances.</figcaption></figure>
+<figure><div class="frame"><img style="width:100%;display:block" src="/Users/mazenhassan/Documents/LeaveFlow/output/playwright/leaveflow-2027/09-admin-allowances.png"></div><figcaption>Admin dashboard: PTO allowances tab displaying individual annual allowances and PTO balances.</figcaption></figure>
 <ol class="steps">
 <li>Navigate to <b>Admin</b> and select <b>PTO allowances</b>.</li>
 <li>Review the user's annual PTO allowance, additional PTO earned, hours used, and remaining PTO balance.</li>
@@ -68,12 +68,12 @@
 
 <section>
 <h2><span class="n">3</span>Request Submission Process</h2>
-<p class="intro">All users, including administrators and managers, follow the same request submission process. Users must sign in using their work Google account and navigate to <b>My time off</b>.</p>
+<p class="intro">All users, including administrators and managers, follow the same request submission process. Users must sign in using their work Google account and navigate to <b>My Time Off</b>.</p>
 <p>All requests are submitted in Pacific Time (PT). The corresponding time in the user's local time zone is displayed below each entry.</p>
 <div class="two">
 <div>
 <h3 style="margin-top:0">Request Time Off (PTO)</h3>
-<figure style="margin:6px 0 10px"><div class="frame crop" style="aspect-ratio:1096/1380"><img src="/Users/mazenhassan/Documents/LeaveFlow/output/playwright/leaveflow-2027/04-form-pto.png"></div></figure>
+<figure style="margin:6px auto 10px;max-width:2.3in"><div class="frame crop" style="aspect-ratio:1096/1740"><img src="/Users/mazenhassan/Documents/LeaveFlow/output/playwright/leaveflow-2027/04-form-pto.png"></div></figure>
 <ol class="steps">
 <li>The user selects <b>PTO</b> as the request type.</li>
 <li>The user enters a brief reason for the requested time off.</li>
@@ -84,7 +84,7 @@
 </div>
 <div>
 <h3 style="margin-top:0">Log Extra Hours</h3>
-<figure style="margin:6px 0 10px"><div class="frame crop" style="aspect-ratio:1096/1380"><img src="/Users/mazenhassan/Documents/LeaveFlow/output/playwright/leaveflow-2027/04-form-extra.png"></div></figure>
+<figure style="margin:6px auto 10px;max-width:2.3in"><div class="frame crop" style="aspect-ratio:1096/2360"><img src="/Users/mazenhassan/Documents/LeaveFlow/output/playwright/leaveflow-2027/04-form-extra.png"></div></figure>
 <ol class="steps">
 <li>The user selects <b>Extra hours (earn PTO)</b> as the request type.</li>
 <li>The user may provide a reason and a brief description of the work, if applicable.</li>
@@ -99,7 +99,7 @@
 <section>
 <h3 style="margin-top:0">After a Request Is Submitted</h3>
 <ul>
-<li>The request is recorded as <span class="pill p-pend">Pending</span>, and active administrators receive an email notification.</li>
+<li>The request is recorded as <b>Pending</b>, and active administrators receive an email notification.</li>
 <li>The user's available PTO balance is validated during the approval process rather than at the time of submission.</li>
 <li>Time off in January requested by December 31 is automatically configured to use the user's remaining PTO balance from the previous calendar year first.</li>
 <li>The system prevents identical requests from being submitted more than once.</li>
@@ -107,7 +107,7 @@
 <div class="two">
 <div>
 <h3 style="margin-top:6px">Employee Request Tracking</h3>
-<figure style="margin:6px 0 10px"><div class="frame crop" style="aspect-ratio:898/700"><img src="/Users/mazenhassan/Documents/LeaveFlow/output/playwright/leaveflow-2027/04-right-column.png"></div><figcaption>The My time off screen displays the user's upcoming time off, annual PTO allowance, additional PTO earned, hours used, and remaining PTO balance.</figcaption></figure>
+<figure style="margin:6px 0 10px"><div class="frame crop" style="aspect-ratio:898/700"><img src="/Users/mazenhassan/Documents/LeaveFlow/output/playwright/leaveflow-2027/04-right-column.png"></div><figcaption>The My Time Off screen displays the user's upcoming time off, annual PTO allowance, additional PTO earned, hours used, and remaining PTO balance.</figcaption></figure>
 <h3>Request Status</h3>
 <table><tr><th>Status</th><th>Meaning</th></tr>
 <tr><td><span class="pill p-pend">Pending</span></td><td>The request is awaiting administrative review. The user may edit or cancel the request.</td></tr>
@@ -117,7 +117,7 @@
 </div>
 <div>
 <h3 style="margin-top:6px">Employee Calendar</h3>
-<figure style="margin:6px 0 10px"><div class="frame crop" style="aspect-ratio:2032/1350"><img src="/Users/mazenhassan/Documents/LeaveFlow/output/playwright/leaveflow-2027/05-calendar.png"></div><figcaption>The My calendar screen displays the user's scheduled time off and additional work hours in a monthly calendar.</figcaption></figure>
+<figure style="margin:6px 0 10px"><div class="frame crop" style="aspect-ratio:2032/1350"><img src="/Users/mazenhassan/Documents/LeaveFlow/output/playwright/leaveflow-2027/05-calendar.png"></div><figcaption>The My Calendar screen displays the user's scheduled time off and additional work hours in a monthly calendar.</figcaption></figure>
 <h3>January PTO Provision</h3>
 <p>The following examples illustrate how an eight-hour PTO request is allocated between calendar years.</p>
 <table><tr><th>Scenario</th><th>PTO allocation</th></tr>
@@ -131,7 +131,10 @@
 <section>
 <h2><span class="n">4</span>Review and Process Requests</h2>
 <p class="intro">Navigate to <b>Admin</b> and select the <b>Requests</b> tab. Pending requests are grouped by user and reason to facilitate administrative review.</p>
-<figure><div class="frame tail" style="--ar:2032/1120"><img src="/Users/mazenhassan/Documents/LeaveFlow/output/playwright/leaveflow-2027/06-admin-requests.png"></div><figcaption>Pending requests awaiting administrative review. Extra hours requests indicate whether shifts have already ended or are scheduled for a future date. PTO requests display the calendar year from which the requested hours will be deducted.</figcaption></figure>
+<figure style="max-width:7in;margin-left:auto;margin-right:auto"><div class="frame"><img style="width:100%;display:block" src="/Users/mazenhassan/Documents/LeaveFlow/output/playwright/leaveflow-2027/06-admin-requests.png"></div><figcaption>Pending requests awaiting administrative review. Extra hours requests indicate whether shifts have already ended or are scheduled for a future date. PTO requests display the calendar year from which the requested hours will be deducted.</figcaption></figure>
+</section>
+
+<section class="compact">
 <div class="two"><div>
 <h3 style="margin-top:0">Request Review Procedure</h3>
 <ol class="steps">
@@ -141,18 +144,15 @@
 <li><b>Process multiple requests.</b> To process multiple requests simultaneously, select the corresponding checkboxes and apply the appropriate bulk action.</li>
 </ol></div><div>
 <h3 style="margin-top:0">Effect of Request Approval</h3>
-<table><tr><th>Request type</th><th>Effect of approval</th></tr>
+<table class="tight"><tr><th>Request type</th><th>Effect of approval</th></tr>
 <tr><td>PTO</td><td>Requested hours are deducted from the applicable calendar year's PTO balance, as indicated in the Charged field.</td></tr>
 <tr><td>Extra hours</td><td>Shifts that have already ended are automatically marked as Worked and credited to the user's PTO balance upon approval. Future shifts must be confirmed as worked before the hours are credited.</td></tr></table>
 </div></div>
-</section>
-
-<section>
-<h3 style="margin-top:0">Approval Restrictions and Resolution</h3>
-<table><tr><th>System message</th><th>Recommended administrative action</th></tr>
-<tr><td style="white-space:normal">Insufficient PTO balance</td><td>Review and approve any eligible extra hours requests, adjust the requested duration using <b>Edit</b>, or reject the request with an explanation.</td></tr>
-<tr><td style="white-space:normal">Outstanding additional work hours</td><td>The January time-off request is dependent on additional work hours scheduled in the previous calendar year. Once the shifts have been completed, mark them as Worked before approving the PTO request.</td></tr>
-<tr><td style="white-space:normal">Self-approval restriction</td><td>Refer the request to another authorized administrator for review and approval.</td></tr></table>
+<h3>Approval Restrictions and Resolution</h3>
+<table class="tight"><tr><th>System message</th><th>Recommended administrative action</th></tr>
+<tr><td style="white-space:normal;font-weight:400;width:54%"><b>Insufficient PTO balance</b><br>"Insufficient PTO balance. This request requires 8 hours, but only 4 hours are available for 2027. Additional PTO must first be earned by working approved extra hours."</td><td>Review and approve any eligible extra hours requests, adjust the requested duration using <b>Edit</b>, or reject the request with an explanation.</td></tr>
+<tr><td style="white-space:normal;font-weight:400"><b>Outstanding additional work hours</b><br>"This request uses 8 hours from 2026, but only 4 hours are available. The associated additional work hours must be completed and marked as Worked before this request can be approved."</td><td>The January time-off request is dependent on additional work hours scheduled in the previous calendar year. Once the shifts have been completed, mark them as Worked before approving the PTO request.</td></tr>
+<tr><td style="white-space:normal;font-weight:400"><b>Self-approval restriction</b><br>"Self-approval is not permitted. Another authorized administrator must review and approve this request."</td><td>Refer the request to another authorized administrator for review and approval.</td></tr></table>
 <h3>Edit or Delete a Request</h3>
 <ul>
 <li>Select <b>Edit</b> to modify the date, time, or request type of a pending or approved request. The requesting user will receive an email notification.</li>
@@ -168,15 +168,15 @@
 <section>
 <h2><span class="n">5</span>Review and Confirm Shifts</h2>
 <p class="intro">Additional work hours are credited to a user's PTO balance only after the shift has been confirmed as worked.</p>
-<figure><div class="frame tail" style="--ar:2032/560"><img src="/Users/mazenhassan/Documents/LeaveFlow/output/playwright/leaveflow-2027/07-admin-makeups.png"></div><figcaption>Admin dashboard: Shifts to confirm tab displaying shifts that have ended and are awaiting administrative confirmation.</figcaption></figure>
+<figure><div class="frame tail" style="--ar:2032/900"><img src="/Users/mazenhassan/Documents/LeaveFlow/output/playwright/leaveflow-2027/07-admin-makeups.png"></div><figcaption>Admin dashboard: Shifts to confirm tab displaying shifts that have ended and are awaiting administrative confirmation.</figcaption></figure>
 <h3>Shift Confirmation Procedure</h3>
 <ol class="steps">
 <li>Navigate to <b>Admin</b> and select <b>Shifts to confirm</b>. Shifts are displayed in chronological order, with the oldest outstanding shift appearing first.</li>
 <li>Confirm with the user or their team lead that the scheduled additional work hours were completed.</li>
 <li>Select <b>Worked</b> or <b>Not worked</b>. To process multiple shifts simultaneously, select the corresponding checkboxes and apply the appropriate bulk action.</li>
-<li>Upcoming shifts are displayed in a collapsed section and cannot be marked until the scheduled shift has ended.</li>
+<li>Upcoming shifts are displayed in a collapsed section and cannot be confirmed until the scheduled shift has ended.</li>
 </ol>
-<div class="note"><b class="tag">Note</b><span>Marking a shift as <b>Worked</b> credits the additional hours to the user's PTO balance for the calendar year in which the hours were worked. Selecting <b>Not worked</b> does not credit any hours. Make-up shifts associated with previous 2026 requests follow the same confirmation process but do not generate additional PTO.</span></div>
+<div class="note"><b class="tag">Note</b><span>Marking a shift as <b>Worked</b> credits the additional hours to the user's PTO balance for the calendar year in which the hours were worked. Selecting <b>Not worked</b> does not credit any hours. Make-up shifts associated with legacy 2026 requests follow the same confirmation process but do not generate additional PTO.</span></div>
 
 </section>
 
@@ -194,10 +194,10 @@
 <h2 style="margin-top:28px"><span class="n">7</span>Year-End PTO Management</h2>
 <table class="tight"><tr><th>Timeline</th><th>Administrative responsibility</th></tr>
 <tr><td>Early December</td><td>Remind employees that January time-off requests must be submitted by December 31 to utilize the current calendar year's remaining PTO balance.</td></tr>
-<tr><td>Throughout December</td><td>Review additional work hours requests promptly and confirm completed December shifts as they occur.</td></tr>
+<tr><td>Throughout December</td><td>Promptly review requests for additional work hours and confirm completed December shifts as they occur.</td></tr>
 <tr><td>By December 31</td><td>Review and resolve outstanding items under <b>Requests</b> and <b>Shifts to confirm</b> wherever possible.</td></tr>
 <tr><td>Early January</td><td>Confirm any outstanding December shifts and process January PTO requests that were awaiting those confirmations.</td></tr>
-<tr><td>January 31, 2027</td><td>Final deadline for completing outstanding make-up hours associated with previous 2026 requests.</td></tr></table>
+<tr><td>January 31, 2027</td><td>Final deadline for completing outstanding make-up hours associated with legacy 2026 requests.</td></tr></table>
 
 </section>
 
@@ -243,11 +243,14 @@
 <tr><td>Titles and headings</td><td>Avenir Next, with Trebuchet MS as the fallback</td><td>Heavy weight with tight letter spacing</td></tr>
 <tr><td>Body text</td><td>System sans-serif</td><td>Regular weight, 10 to 11 pt in documents</td></tr>
 <tr><td>Labels</td><td>System sans-serif</td><td>Small uppercase lettering with increased letter spacing</td></tr></table>
+<h3>Writing Standards</h3>
+<p><b>Administrative SOP.</b> Use professional, clear, and concise language appropriate for administrators and managers. Provide direct instructions when describing administrative responsibilities. Refer to employees and other users in the third person when describing their actions, requests, and PTO balances.</p>
+<p><b>Employee User Guide.</b> Address employees directly using "you" and "your." Provide clear, approachable instructions that explain how to use LeaveFlow and understand applicable PTO policies.</p>
 </section>
 
 <section>
 <h3 style="margin-top:0">Standardized Terminology</h3>
-<table><tr><th>Preferred terminology</th><th>Avoid</th></tr>
+<table class="tight xt"><tr><th>Preferred terminology</th><th>Avoid</th></tr>
 <tr><td>Time off</td><td>Day off, days off, off</td></tr>
 <tr><td>Paid Time Off (PTO)</td><td>Leave, vacation balance, holiday balance</td></tr>
 <tr><td>Extra hours</td><td>Overtime, comp time</td></tr>
@@ -265,15 +268,12 @@
 <tr><td>Insufficient PTO balance</td><td>Balance is short</td></tr>
 <tr><td>New users</td><td>New sign-ups</td></tr>
 <tr><td>Time off this week</td><td>Off this week</td></tr>
-<tr><td>Make-up hours</td><td>Use only when referencing legacy 2026 requests</td></tr>
+<tr><td>Make-up hours (legacy 2026 requests only)</td><td>Make-up hours for requests from 2027 onward</td></tr>
 <tr><td>8h, 1:00 PM PT</td><td>8 hrs, 13:00, or times without a specified time zone in interface displays</td></tr></table>
 </section>
 
-<section>
-<h3 style="margin-top:0">Writing Standards</h3>
-<p><b>Administrative SOP.</b> Use professional, clear, and concise language appropriate for administrators and managers. Provide direct instructions when describing administrative responsibilities. Refer to employees and other users in the third person when describing their actions, requests, and PTO balances.</p>
-<p><b>Employee User Guide.</b> Address employees directly using "you" and "your." Provide clear, approachable instructions that explain how to use LeaveFlow and understand applicable PTO policies.</p>
-<h3>General Documentation Standards</h3>
+<section class="flow compact" style="margin-top:6px;font-size:9.2pt;line-height:1.45">
+<h3 style="margin-top:0">General Documentation Standards</h3>
 <ul>
 <li>Use American English spelling throughout all documentation.</li>
 <li>Use numbered steps for procedures that must be completed in sequence.</li>
@@ -284,7 +284,7 @@
 <li>Avoid em dashes, unnecessary punctuation, informal expressions, and repetitive wording.</li>
 <li>Use fictional user information in all screenshots and training materials. Never include actual employee names, email addresses, or PTO balances.</li>
 </ul>
-<h3>Document Control</h3>
-<div class="note"><b class="tag">Doc control</b><span>The LeaveFlow Standard Operating Procedure and User Guide must be reviewed and updated together whenever a policy, workflow, system interface, or email notification changes.<br><br>All documentation must follow the established file-naming convention: <b>YYYY-MM-DD LeaveFlow [Document Title] v##</b><br>Example: 2026-12-20 LeaveFlow SOP v02</span></div>
+<h3 style="margin-top:4px">Document Control</h3>
+<div class="note" style="margin:4px 0 0;padding:7px 14px"><b class="tag">Doc control</b><span>The LeaveFlow Standard Operating Procedure and User Guide must be reviewed and updated together whenever a policy, workflow, system interface, or email notification changes. All documentation must follow the established file-naming convention: <b>YYYY-MM-DD LeaveFlow [Document Title] v##</b><br>Example: 2026-12-20 LeaveFlow SOP v02</span></div>
 </section>
 </body></html>

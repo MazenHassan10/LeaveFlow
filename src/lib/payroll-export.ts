@@ -21,7 +21,7 @@ export const SUMMARY_HEADER = [
   "Employee", "Email", "Role", "Month",
   "PTO hours", "Additional time off hours", "Emergency/Exception hours", "Total hours off",
   "Make-up hours planned", "Make-up hours worked", "Make-up hours not worked", "Make-up hours not yet marked",
-  "PTO hours left (current year)",
+  "PTO hours remaining (current year)",
   "Extra hours planned", "Extra hours worked (PTO earned)", "Extra hours not worked", "Extra hours not yet marked",
   "PTO hours earned (current year)"
 ];

@@ -67,7 +67,7 @@ export function RequestCard({ request }: { request: TimeOffRequest }) {
             </span>
           ) : (
             <span>
-              {request.totalRequestedHours}h off{request.totalMakeupHours ? ` · ${request.totalMakeupHours}h make-up` : ""}
+              {request.totalRequestedHours}h time off{request.totalMakeupHours ? ` · ${request.totalMakeupHours}h make-up` : ""}
               {priorYearSplitLabel(request) ? ` · ${priorYearSplitLabel(request)}` : ""}
             </span>
           )}

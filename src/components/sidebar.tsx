@@ -30,8 +30,8 @@ export function Sidebar({
   const pathname = usePathname();
 
   const links = [
-    { href: "/employee", label: "My time off", icon: <IconBriefcase /> },
-    { href: "/employee/calendar", label: "My calendar", icon: <IconCalendar /> },
+    { href: "/employee", label: "My Time Off", icon: <IconBriefcase /> },
+    { href: "/employee/calendar", label: "My Calendar", icon: <IconCalendar /> },
     ...(canAccessAdmin ? [
       { href: "/admin", label: "Admin", icon: <IconShield /> },
       { href: "/reports", label: "Reports", icon: <IconChartBar /> },

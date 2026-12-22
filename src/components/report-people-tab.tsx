@@ -39,7 +39,7 @@ function PtoUsage({ row }: { row: MonthPersonRow }) {
   const available = Number((annualAllowanceHours + earnedHours).toFixed(2));
   const share = available > 0 ? Math.min(usedHours / available, 1) : 1;
   return (
-    <span className="pto-usage" title={`${annualAllowanceHours}h allowance + ${earnedHours}h earned · ${remainingHours}h left`}>
+    <span className="pto-usage" title={`${annualAllowanceHours}h allowance + ${earnedHours}h earned · ${remainingHours}h remaining`}>
       <span>{usedHours}h of {available}h</span>
       <span className={`usage-bar${share >= 0.9 ? " is-high" : ""}`} aria-hidden="true">
         <span style={{ width: `${Math.round(share * 100)}%` }} />
