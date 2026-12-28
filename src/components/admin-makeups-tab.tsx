@@ -28,8 +28,8 @@ export function AdminMakeupsTab({ rows }: { rows: { due: MakeupRow[]; upcoming: 
   return (
     <div className="makeups-tab">
       <p className="form-hint">
-        Extra hours and make-up shifts that have ended and are awaiting confirmation, oldest first.
-        Marking extra hours as Worked credits them to the user&apos;s PTO balance.
+        Bankable PTO and scheduled shifts that have ended and are awaiting confirmation, oldest first.
+        Marking Bankable PTO hours as Worked credits them to the user&apos;s PTO balance.
       </p>
       {selectable.length > 1 ? (
         <label className="checkbox-label makeups-select-all">
@@ -63,7 +63,7 @@ export function AdminMakeupsTab({ rows }: { rows: { due: MakeupRow[]; upcoming: 
               <span role="cell" className="data-primary">
                 <strong>{row.employee?.fullName ?? "Unknown employee"}</strong>
                 <small>
-                  {isExtraHours(row.request.requestType) ? "Extra hours · earns PTO" : shiftKindLabel(row.request.requestType)}
+                  {isExtraHours(row.request.requestType) ? "Bankable PTO · adds to balance" : shiftKindLabel(row.request.requestType)}
                   {row.request.reason ? ` · ${row.request.reason}` : ""}
                 </small>
               </span>

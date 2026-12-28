@@ -113,8 +113,8 @@ export function describePlan(plan: ConversionPlan) {
   const { request } = plan;
   const year = yearOf(request.date);
   const shifts = request.shifts.length
-    ? `${request.shifts.length} make-up shift${request.shifts.length === 1 ? "" : "s"} (${plan.earnedNow}h worked, ${plan.earnedLater}h still to work)`
-    : "no make-up shifts";
+    ? `${request.shifts.length} scheduled shift${request.shifts.length === 1 ? "" : "s"} (${plan.earnedNow}h worked, ${plan.earnedLater}h still to work)`
+    : "no scheduled shifts";
   const head = `${request.employeeName}: ${request.hours}h off on ${request.date} (${request.requestType}, ${request.status}), ${shifts}`;
   if (plan.outcome === "short") {
     return `${head}. SHORT by ${plan.shortBy}h${plan.coveredOnceWorked ? ", covered once the remaining shifts are worked" : ""}.`;

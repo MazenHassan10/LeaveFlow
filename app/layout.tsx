@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "LeaveFlow",
-  description: "Hour-based PTO requests, approvals, make-up plans, and reporting.",
+  description: "Hour-based PTO requests, approvals, Bankable PTO, and reporting.",
   icons: {
     icon: "/icon.svg",
   },

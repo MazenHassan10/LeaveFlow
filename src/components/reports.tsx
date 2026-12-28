@@ -18,7 +18,7 @@ export function Reports({ snapshot, activity, month, view, person }: ReportsProp
   const today = losAngelesDate();
   return (
     <section id="reports" className="page-section">
-      <PageHeader eyebrow="Reports" title="Monthly time off and extra hours" />
+      <PageHeader eyebrow="Reports" title="Monthly time off and Bankable PTO" />
       <ReportsWorkspace
         snapshot={snapshot}
         month={parseMonthParam(month)}

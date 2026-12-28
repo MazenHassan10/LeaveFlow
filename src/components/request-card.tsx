@@ -8,7 +8,7 @@ import {
   formatTimestampInLosAngeles,
   formatWeekdayDateLabel
 } from "@/src/lib/app-time";
-import { isExtraHours, priorYearSplitLabel, requestTypeLabel } from "@/src/lib/pto";
+import { isExtraHours, priorYearSplitLabel, requestTypeLabel, shiftKindLabel } from "@/src/lib/pto";
 import { ActionForm } from "./action-form";
 import { LocalTimeRange } from "./local-time";
 import { PendingSubmitButton } from "./pending-submit-button";
@@ -67,7 +67,7 @@ export function RequestCard({ request }: { request: TimeOffRequest }) {
             </span>
           ) : (
             <span>
-              {request.totalRequestedHours}h time off{request.totalMakeupHours ? ` · ${request.totalMakeupHours}h make-up` : ""}
+              {request.totalRequestedHours}h time off{request.totalMakeupHours ? ` · ${request.totalMakeupHours}h scheduled` : ""}
               {priorYearSplitLabel(request) ? ` · ${priorYearSplitLabel(request)}` : ""}
             </span>
           )}
@@ -93,8 +93,8 @@ export function RequestCard({ request }: { request: TimeOffRequest }) {
       ) : null}
 
       {request.makeupEntries.length ? (
-        <section aria-label={extra ? "Extra hours" : "Make-up plan"}>
-          <p className="schedule-label">{extra ? "Extra hours" : "Make-up plan"}</p>
+        <section aria-label={shiftKindLabel(request.requestType)}>
+          <p className="schedule-label">{shiftKindLabel(request.requestType)}</p>
           <ul className="schedule-list">
             {request.makeupEntries.map((entry) => (
               <ScheduleRow

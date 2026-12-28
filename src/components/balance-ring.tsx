@@ -109,7 +109,7 @@ export function BalanceRing({ used, total, earned = 0, remaining }: { used: numb
           <strong>{total}h</strong>
         </div>
         <div className="balance-stat-row">
-          <span>Earned from extra hours</span>
+          <span>Bankable PTO earned</span>
           <strong>{earned}h</strong>
         </div>
       </div>

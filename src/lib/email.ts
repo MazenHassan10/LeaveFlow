@@ -1,19 +1,18 @@
 import { formatTimeRange12Hour, formatWeekdayDateLabel } from "./app-time";
-import type { ReportCalendarEvent } from "./report-calendar";
 import type { TimeOffRequest, UserProfile } from "./app-data";
-import { isExtraHours, priorYearSplitLabel, requestTypeLabel, shiftKindLabel } from "./pto";
+import { isExtraHours, priorYearSplitLabel, requestTypeLabel } from "./pto";
+import { REGULAR_END, REGULAR_START, scheduleHoursLabel, totalHours, type ScheduleDay } from "./work-schedule";
 
-// How a request type reads inside a sentence: "a PTO request", "a PTO extra-hours request".
-function typeInSentence(type: string) {
-  return isExtraHours(type) ? "PTO extra-hours" : type;
+// The hours of a request's shifts: "Bankable PTO hours", or "Scheduled hours" on an old 2026 request.
+function shiftHoursLabel(type: string) {
+  return isExtraHours(type) ? "Bankable PTO hours" : "Scheduled hours";
 }
 
-// "Make-up plan" for the old types, "Extra hours" for hours that earn PTO.
 function shiftSectionTitle(request: TimeOffRequest, suffix = "") {
-  return `${isExtraHours(request.requestType) ? "Extra hours" : "Make-up plan"}${suffix}`;
+  return `${shiftHoursLabel(request.requestType)}${suffix}`;
 }
 
-type EmailMessage = {
+export type EmailMessage = {
   to: string[];
   subject: string;
   text: string;
@@ -22,7 +21,10 @@ type EmailMessage = {
 
 type TableColumn<T> = {
   label: string;
-  value: (item: T) => string | number;
+  // A list is joined with commas, and each part stays on one line.
+  value: (item: T) => string | number | string[];
+  // A quieter second line under the value.
+  detail?: (item: T) => string;
   align?: "left" | "right";
   width?: string;
   nowrap?: boolean;
@@ -111,6 +113,17 @@ function renderDetailsTable(rows: Array<[string, string | number]>) {
   `;
 }
 
+function renderCellValue<T>(column: TableColumn<T>, row: T) {
+  const value = column.value(row);
+  const main = Array.isArray(value)
+    ? value.map((part) => `<span style="white-space:nowrap;">${escapeHtml(part)}</span>`).join(", ")
+    : escapeHtml(value);
+  const detail = column.detail?.(row);
+  return detail
+    ? `${main}<div style="margin-top:2px;font-size:12px;line-height:1.4;font-weight:500;color:#697386;">${escapeHtml(detail)}</div>`
+    : main;
+}
+
 function renderDataTable<T>(columns: TableColumn<T>[], rows: T[], empty: string) {
   if (!rows.length) {
     return `<div style="padding:14px 16px;border:1px solid #e6edf2;border-radius:12px;background:#ffffff;color:#697386;font-size:14px;line-height:1.5;">${escapeHtml(empty)}</div>`;
@@ -121,7 +134,7 @@ function renderDataTable<T>(columns: TableColumn<T>[], rows: T[], empty: string)
       <thead>
         <tr>
           ${columns.map((column) => `
-            <th align="${column.align || "left"}" style="${columnStyle(column)}padding:12px 14px;background:#11131a;color:#ffffff;font-size:12px;line-height:1.4;font-weight:800;text-transform:uppercase;letter-spacing:.04em;">${escapeHtml(column.label)}</th>
+            <th align="${column.align || "left"}" style="${columnStyle(column)}padding:12px 10px;background:#11131a;color:#ffffff;font-size:12px;line-height:1.4;font-weight:800;text-transform:uppercase;letter-spacing:.04em;">${escapeHtml(column.label)}</th>
           `).join("")}
         </tr>
       </thead>
@@ -129,7 +142,7 @@ function renderDataTable<T>(columns: TableColumn<T>[], rows: T[], empty: string)
         ${rows.map((row, rowIndex) => `
           <tr>
             ${columns.map((column) => `
-              <td align="${column.align || "left"}" style="${columnStyle(column)}padding:13px 14px;border-top:${rowIndex ? "1px solid #eef3f7" : "0"};font-size:14px;line-height:1.45;color:#11131a;font-weight:600;">${escapeHtml(column.value(row))}</td>
+              <td align="${column.align || "left"}" style="${columnStyle(column)}padding:13px 10px;border-top:${rowIndex ? "1px solid #eef3f7" : "0"};font-size:14px;line-height:1.45;color:#11131a;font-weight:600;">${renderCellValue(column, row)}</td>
             `).join("")}
           </tr>
         `).join("")}
@@ -200,7 +213,7 @@ function renderEmailLayout({
             <tr>
               <td style="border-radius:18px;overflow:hidden;background:#ffffff;box-shadow:0 18px 48px rgba(17,19,26,.12);">
                 <div style="height:6px;background:linear-gradient(90deg,#00c2ff,#b6ff4d,#6d4cff);"></div>
-                <div style="padding:28px 28px 30px;">
+                <div style="padding:28px 24px 30px;">
                   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
                     <tr>
                       <td style="vertical-align:top;">
@@ -218,7 +231,7 @@ function renderEmailLayout({
             </tr>
             <tr>
               <td align="center" style="padding:16px 10px 0;color:#697386;font-size:12px;line-height:1.5;">
-                LeaveFlow keeps PTO, approvals, and extra hours in one place.
+                LeaveFlow keeps time off, approvals, and Bankable PTO in one place.
               </td>
             </tr>
           </table>
@@ -267,7 +280,7 @@ function makeupPlanTable(request: TimeOffRequest) {
       { label: "Status", value: (row) => row.status },
     ],
     makeupRows(request),
-    "No make-up plan provided."
+    "No scheduled hours."
   );
 }
 
@@ -336,8 +349,8 @@ export function buildNewRequestEmail(
     "",
     `Request type: ${requestTypeLabel(request.requestType)}`,
     ...(extra ? [] : [`Requested time:`, requestTimeSummary(request), `Requested hours: ${request.totalRequestedHours}`]),
-    `${shiftKindLabel(request.requestType)} hours: ${request.totalMakeupHours}`,
-    `${shiftSectionTitle(request)}:`,
+    `${shiftHoursLabel(request.requestType)}: ${request.totalMakeupHours}`,
+    "Shifts:",
     makeupSummary(request),
     request.reason ? `Reason: ${request.reason}` : "Reason: None provided",
     "",
@@ -346,16 +359,16 @@ export function buildNewRequestEmail(
   const html = renderEmailLayout({
     eyebrow: kind === "cancelled" ? "For your records" : "Admin review",
     title: copy.title,
-    intro: copy.intro(employee.fullName, typeInSentence(request.requestType)),
+    intro: copy.intro(employee.fullName, requestTypeLabel(request.requestType)),
     badge: requestTypeLabel(request.requestType),
     body: [
       renderMetricCards(extra ? [
-        { label: "Extra hours", value: `${request.totalMakeupHours}h` },
+        { label: "Bankable PTO", value: `${request.totalMakeupHours}h` },
         { label: "PTO if worked", value: `+${request.totalMakeupHours}h` },
         { label: "Shifts", value: request.makeupEntries.length },
       ] : [
         { label: "Requested", value: `${request.totalRequestedHours}h` },
-        { label: "Make-up", value: `${request.totalMakeupHours}h` },
+        { label: "Scheduled", value: `${request.totalMakeupHours}h` },
         { label: "Segments", value: request.segments.length },
       ]),
       renderSection("Employee", renderDetailsTable([
@@ -365,11 +378,11 @@ export function buildNewRequestEmail(
       ])),
       renderSection("Request details", renderDetailsTable(extra ? [
         ["Request type", requestTypeLabel(request.requestType)],
-        ["Extra hours", `${request.totalMakeupHours}h`],
+        ["Bankable PTO hours", `${request.totalMakeupHours}h`],
       ] : [
         ["Request type", request.requestType],
         ["Requested hours", `${request.totalRequestedHours}h`],
-        ["Make-up hours", `${request.totalMakeupHours}h`],
+        ["Scheduled hours", `${request.totalMakeupHours}h`],
         ["Late notice", request.isLateNotice ? "Yes" : "No"],
         ...(priorYearSplitLabel(request) ? [["Charged to", priorYearSplitLabel(request)!] as [string, string]] : []),
       ])),
@@ -403,7 +416,7 @@ export function buildRequestDecisionEmail(employee: UserProfile, request: TimeOf
     "",
     `Request type: ${requestTypeLabel(request.requestType)}`,
     ...(extra
-      ? [`Extra hours:`, makeupSummary(request), ...(approved ? ["Hours you already worked are now in your PTO; later shifts are added once an admin marks them worked."] : [])]
+      ? [`Bankable PTO hours:`, makeupSummary(request), ...(approved ? ["Hours you already worked are now in your PTO; later shifts are added once an admin marks them worked."] : [])]
       : [`Requested time:`, requestTimeSummary(request), `Requested hours: ${request.totalRequestedHours}`]),
     `Decided by: ${decidedBy}`,
     ...(note ? ["", `${noteHeading}:`, note] : []),
@@ -415,27 +428,27 @@ export function buildRequestDecisionEmail(employee: UserProfile, request: TimeOf
     title,
     greeting: `Hi ${employee.fullName},`,
     intro: approved
-      ? `Your ${typeInSentence(request.requestType)} request has been approved.${extra ? " Hours you already worked are now in your PTO; later shifts are added once an admin marks them worked." : ""}`
-      : `Your ${typeInSentence(request.requestType)} request has been ${status}.`,
+      ? `Your ${requestTypeLabel(request.requestType)} request has been approved.${extra ? " Hours you already worked are now in your PTO; later shifts are added once an admin marks them worked." : ""}`
+      : `Your ${requestTypeLabel(request.requestType)} request has been ${status}.`,
     badge: request.status,
     badgeTone: approved ? "success" : request.status === "Rejected" ? "danger" : "info",
     body: [
       renderMetricCards(extra ? [
-        { label: "Extra hours", value: `${request.totalMakeupHours}h` },
+        { label: "Bankable PTO", value: `${request.totalMakeupHours}h` },
         { label: "Status", value: request.status },
       ] : [
         { label: "Requested", value: `${request.totalRequestedHours}h` },
-        { label: "Make-up", value: `${request.totalMakeupHours}h` },
+        { label: "Scheduled", value: `${request.totalMakeupHours}h` },
         { label: "Status", value: request.status },
       ]),
       renderSection("Request summary", renderDetailsTable(extra ? [
         ["Request type", requestTypeLabel(request.requestType)],
-        ["Extra hours", `${request.totalMakeupHours}h`],
+        ["Bankable PTO hours", `${request.totalMakeupHours}h`],
         ["Decided by", decidedBy],
       ] : [
         ["Request type", request.requestType],
         ["Requested hours", `${request.totalRequestedHours}h`],
-        ["Make-up hours", `${request.totalMakeupHours}h`],
+        ["Scheduled hours", `${request.totalMakeupHours}h`],
         ["Decided by", decidedBy],
       ])),
       note ? renderSection(noteHeading, renderReason(note)) : "",
@@ -481,7 +494,7 @@ export function requestChanges(before: TimeOffRequest, after: TimeOffRequest) {
   const rows: Array<{ label: string; before: string; after: string }> = [
     { label: "Type", before: requestTypeLabel(before.requestType), after: requestTypeLabel(after.requestType) },
     { label: "Time off", before: timeOffLine(before), after: timeOffLine(after) },
-    { label: isExtraHours(after.requestType) ? "Extra-hours shifts" : "Make-up shifts", before: makeupLine(before), after: makeupLine(after) },
+    { label: isExtraHours(after.requestType) ? "Bankable PTO shifts" : "Scheduled shifts", before: makeupLine(before), after: makeupLine(after) },
     { label: "Reason", before: before.reason?.trim() || "None", after: after.reason?.trim() || "None" },
     { label: "Working on", before: before.workNote?.trim() || "None", after: after.workNote?.trim() || "None" },
   ];
@@ -499,9 +512,9 @@ export function buildRequestChangedEmail(recipients: UserProfile[], input: Reque
   const forEmployee = audience === "employee";
   const url = appUrl(forEmployee ? "/employee" : "/admin");
   const intro = forEmployee
-    ? `${editor.fullName} updated your ${typeInSentence(after.requestType)} request. ${statusLine}`
-    : `${editor.fullName} updated their own ${approved ? "approved" : "pending"} ${typeInSentence(after.requestType)} request.`;
-  const what = isExtraHours(after.requestType) ? "extra-hours" : "time-off";
+    ? `${editor.fullName} updated your ${requestTypeLabel(after.requestType)} request. ${statusLine}`
+    : `${editor.fullName} updated their own ${approved ? "approved" : "pending"} ${requestTypeLabel(after.requestType)} request.`;
+  const what = isExtraHours(after.requestType) ? "Bankable PTO" : "time-off";
   const subject = forEmployee
     ? `Your ${what} request was updated`
     : `${editor.fullName} updated their own ${what} request`;
@@ -547,7 +560,7 @@ export function buildRequestChangedEmail(recipients: UserProfile[], input: Reque
 // Sent to both the old and the new address, so a change nobody asked for gets noticed.
 export function buildSignInEmailChangedEmail(person: UserProfile, oldEmail: string, newEmail: string, admin: UserProfile): EmailMessage {
   const url = appUrl("/");
-  const intro = `${admin.fullName} changed the Google account you use to sign in to LeaveFlow. Your requests, make-up shifts and PTO balance stay the same.`;
+  const intro = `${admin.fullName} changed the Google account you use to sign in to LeaveFlow. Your requests, shifts and PTO balance stay the same.`;
   const text = [
     `Hi ${person.fullName},`,
     "",
@@ -580,117 +593,153 @@ export function buildSignInEmailChangedEmail(person: UserProfile, oldEmail: stri
   return { to: [...new Set([oldEmail, newEmail])], subject: "Your LeaveFlow sign-in email was changed", text, html };
 }
 
-function reminderWhen(date: string, daysAhead: number) {
-  const label = formatWeekdayDateLabel(date);
-  return daysAhead === 1 ? `tomorrow (${label})` : `in ${daysAhead} days (${label})`;
+export type PersonSchedule = { name: string; email: string; days: ScheduleDay[] };
+
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+function scheduleWeeks(days: ScheduleDay[]) {
+  return [days.slice(0, 7), days.slice(7, 14)];
 }
 
-function eventTypeLabel(event: ReportCalendarEvent) {
-  return event.type === "off" ? "Time off" : shiftKindLabel(event.requestType);
+function weekRange(week: ScheduleDay[]) {
+  return `${formatWeekdayDateLabel(week[0].date)} to ${formatWeekdayDateLabel(week[week.length - 1].date)}`;
 }
 
-export function buildAdminReminderEmail(admin: UserProfile, date: string, events: ReportCalendarEvent[], daysAhead = 1): EmailMessage {
-  const when = reminderWhen(date, daysAhead);
-  const eventLines = events.map((event) =>
-    `- ${eventTypeLabel(event)}: ${event.employeeName} (${event.employeeEmail}), ${formatTimeRange12Hour(event.startTime, event.endTime)} (${event.hours}h)`
-  );
-  const reportsUrl = appUrl("/reports");
+const REGULAR_HOURS_LABEL = `Monday to Friday, ${formatTimeRange12Hour(REGULAR_START, REGULAR_END)} Pacific`;
+
+export function buildStaffScheduleEmail(person: PersonSchedule): EmailMessage {
+  const weeks = scheduleWeeks(person.days);
+  const calendarUrl = appUrl("/employee/calendar");
+  const range = weekRange(person.days);
+  const intro = `This is your schedule for the next two weeks, ${range}. All times are Pacific Time.`;
+  const pendingNote = "Only approved time off and approved Bankable PTO hours are included. Requests still waiting for a decision are not shown.";
   const text = [
-    `Hi ${admin.fullName},`,
+    `Hi ${person.name},`,
     "",
-    `Approved LeaveFlow events ${when}:`,
+    intro,
+    ...weeks.flatMap((week, index) => [
+      "",
+      `Week ${index + 1} (${weekRange(week)}): ${totalHours(week)}h`,
+      ...week.map((day) =>
+        `- ${formatWeekdayDateLabel(day.date)}: ${scheduleHoursLabel(day)}${day.hours ? ` (${day.hours}h)` : ""}${day.notes.length ? ` - ${day.notes.join("; ")}` : ""}`
+      ),
+    ]),
     "",
-    ...eventLines,
+    pendingNote,
     "",
-    `Open reports: ${reportsUrl}`
+    `Open My Calendar: ${calendarUrl}`,
   ].join("\n");
   const html = renderEmailLayout({
-    eyebrow: daysAhead === 1 ? "Tomorrow's schedule" : `Coming up in ${daysAhead} days`,
-    title: "Approved events reminder",
-    greeting: `Hi ${admin.fullName},`,
-    intro: `${formatWeekdayDateLabel(date)} has approved time off or make-up work scheduled.`,
-    badge: `${events.length} event${events.length === 1 ? "" : "s"}`,
+    eyebrow: "Weekly schedule",
+    title: "Your next two weeks",
+    greeting: `Hi ${person.name},`,
+    intro,
     body: [
-      renderSection("Events", renderDataTable(
+      renderMetricCards(weeks.map((week, index) => ({ label: `Week ${index + 1}`, value: `${totalHours(week)}h` }))),
+      ...weeks.map((week, index) => renderSection(`Week ${index + 1}: ${weekRange(week)}`, renderDataTable(
         [
-          { label: "Type", value: (event) => eventTypeLabel(event), width: "92px", nowrap: true },
-          { label: "Employee", value: (event) => `${event.employeeName} (${event.employeeEmail})` },
-          { label: "Time (PT)", value: (event) => formatTimeRange12Hour(event.startTime, event.endTime), nowrap: true },
-          { label: "Hours", value: (event) => `${event.hours}h`, align: "right", nowrap: true },
+          { label: "Day", value: (day) => formatWeekdayDateLabel(day.date), width: "28%", nowrap: true },
+          { label: "Hours (PT)", value: (day) => scheduleHoursLabel(day).split(", "), detail: (day) => day.notes.join("; ") },
+          { label: "Total", value: (day) => `${day.hours}h`, align: "right", nowrap: true },
         ],
-        events,
-        "No events scheduled."
+        week,
+        "Nothing scheduled."
+      ))),
+      `<p style="margin:18px 0 0;font-size:13px;line-height:1.55;color:#697386;">${escapeHtml(pendingNote)}</p>`,
+      renderCta("Open My Calendar", calendarUrl),
+    ].join(""),
+  });
+  return { to: [person.email], subject: `Your LeaveFlow schedule: ${range}`, text, html };
+}
+
+// One week at a glance: a row per person, a column per day, hours in each cell.
+function renderTeamWeek(team: PersonSchedule[], weekIndex: number) {
+  const week = (person: PersonSchedule) => scheduleWeeks(person.days)[weekIndex];
+  const cell = "padding:9px 3px;font-size:12px;line-height:1.35;text-align:center;";
+  const dates = week(team[0]);
+  return `
+    <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:0;border:1px solid #e6edf2;border-radius:12px;overflow:hidden;background:#ffffff;">
+      <thead>
+        <tr>
+          <th align="left" style="padding:9px 6px 9px 12px;background:#11131a;color:#ffffff;font-size:11px;line-height:1.35;">Name</th>
+          ${dates.map((day, index) => `
+            <th style="${cell}background:#11131a;color:#ffffff;font-size:11px;">${WEEKDAYS[index]}<br>${Number(day.date.slice(8))}</th>
+          `).join("")}
+          <th style="${cell}background:#11131a;color:#ffffff;font-size:11px;padding-right:10px;">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${team.map((person, rowIndex) => {
+          const border = `border-top:${rowIndex ? "1px solid #eef3f7" : "0"};`;
+          return `
+          <tr>
+            <td style="${border}padding:9px 6px 9px 12px;font-size:13px;line-height:1.35;color:#11131a;font-weight:700;">${escapeHtml(person.name)}</td>
+            ${week(person).map((day) => `
+              <td style="${border}${cell}font-weight:${day.changed ? "800" : "500"};color:${day.hours ? "#11131a" : "#697386"};background:${day.changed ? "#e8f8ff" : "#ffffff"};">${day.hours ? `${day.hours}h` : "Off"}</td>
+            `).join("")}
+            <td style="${border}${cell}padding-right:10px;font-weight:800;color:#11131a;">${totalHours(week(person))}h</td>
+          </tr>`;
+        }).join("")}
+      </tbody>
+    </table>
+  `;
+}
+
+export function buildTeamScheduleEmail(to: string, team: PersonSchedule[], notDelivered: string[] = []): EmailMessage {
+  const range = weekRange(team[0].days);
+  const reportsUrl = appUrl("/reports");
+  const holidays = team[0].days.filter((day) => day.holiday);
+  // Everything that differs from regular hours, except that everyone is off on a holiday.
+  const changes = team.flatMap((person) => person.days
+    .filter((day) => day.notes.length > (day.holiday ? 1 : 0))
+    .map((day) => ({ name: person.name, day })));
+  const intro = `Everyone's schedule for the next two weeks, ${range}. Regular hours are ${REGULAR_HOURS_LABEL}. Shaded days differ from regular hours and are listed under "Changes from regular hours."`;
+  const holidayLine = holidays.map((day) => `${formatWeekdayDateLabel(day.date)}: ${day.holiday}`);
+  const failedLine = `The schedule email could not be sent to: ${notDelivered.join(", ")}.`;
+  const text = [
+    intro,
+    ...(notDelivered.length ? ["", failedLine] : []),
+    ...(holidayLine.length ? ["", "Holidays:", ...holidayLine.map((line) => `- ${line}`)] : []),
+    ...[0, 1].flatMap((index) => [
+      "",
+      `Week ${index + 1} (${weekRange(scheduleWeeks(team[0].days)[index])}):`,
+      ...team.map((person) => {
+        const week = scheduleWeeks(person.days)[index];
+        return `- ${person.name}: ${week.map((day, dayIndex) => `${WEEKDAYS[dayIndex]} ${day.hours ? `${day.hours}h` : "Off"}`).join(", ")} (${totalHours(week)}h)`;
+      }),
+    ]),
+    "",
+    "Changes from regular hours:",
+    ...(changes.length
+      ? changes.map(({ name, day }) => `- ${name}, ${formatWeekdayDateLabel(day.date)}: ${scheduleHoursLabel(day)} - ${day.notes.join("; ")}`)
+      : ["None"]),
+    "",
+    `Open reports: ${reportsUrl}`,
+  ].join("\n");
+  const html = renderEmailLayout({
+    eyebrow: "Weekly schedule",
+    title: "Team schedule",
+    intro,
+    badge: `${team.length} ${team.length === 1 ? "person" : "people"}`,
+    body: [
+      notDelivered.length ? renderSection("Not delivered", renderReason(failedLine)) : "",
+      holidayLine.length ? renderSection("Holidays", renderReason(holidayLine.join("; "))) : "",
+      ...[0, 1].map((index) => renderSection(
+        `Week ${index + 1}: ${weekRange(scheduleWeeks(team[0].days)[index])}`,
+        renderTeamWeek(team, index)
+      )),
+      renderSection("Changes from regular hours", renderDataTable(
+        [
+          { label: "Name", value: (row) => row.name, detail: (row) => formatWeekdayDateLabel(row.day.date), width: "36%" },
+          { label: "Hours (PT)", value: (row) => scheduleHoursLabel(row.day).split(", "), detail: (row) => row.day.notes.join("; ") },
+        ],
+        changes,
+        "Everyone works regular hours."
       )),
       renderCta("Open reports", reportsUrl),
     ].join(""),
   });
-
-  return {
-    to: [admin.email],
-    subject: daysAhead === 1
-      ? "LeaveFlow reminder: tomorrow's time off and make-up plans"
-      : `LeaveFlow reminder: time off and make-up plans in ${daysAhead} days`,
-    text,
-    html
-  };
-}
-
-// Kept for existing callers: the day-before admin digest.
-export function buildDayBeforeReminderEmail(admin: UserProfile, date: string, events: ReportCalendarEvent[]): EmailMessage {
-  return buildAdminReminderEmail(admin, date, events, 1);
-}
-
-export function buildEmployeeReminderEmail(
-  employee: { name: string; email: string },
-  date: string,
-  events: ReportCalendarEvent[],
-  daysAhead = 1
-): EmailMessage {
-  const when = reminderWhen(date, daysAhead);
-  const hasExtra = events.some((event) => event.type === "makeup" && isExtraHours(event.requestType));
-  const hasMakeup = events.some((event) => event.type === "makeup" && !isExtraHours(event.requestType));
-  const hasOff = events.some((event) => event.type === "off");
-  const what = [hasOff ? "time off" : "", hasMakeup ? "make-up work" : "", hasExtra ? "extra hours" : ""]
-    .filter(Boolean).join(" and ") || "time off";
-  const employeeUrl = appUrl("/employee");
-  const eventLines = events.map((event) =>
-    `- ${eventTypeLabel(event)}: ${formatTimeRange12Hour(event.startTime, event.endTime)} PT (${event.hours}h)`
-  );
-  const text = [
-    `Hi ${employee.name},`,
-    "",
-    `Reminder: you have approved ${what} ${when}:`,
-    "",
-    ...eventLines,
-    "",
-    `View your requests: ${employeeUrl}`
-  ].join("\n");
-  const html = renderEmailLayout({
-    eyebrow: daysAhead === 1 ? "Tomorrow" : `In ${daysAhead} days`,
-    title: hasMakeup ? "Make-up shift reminder" : hasExtra ? "Extra hours reminder" : "Time off reminder",
-    greeting: `Hi ${employee.name},`,
-    intro: `You have approved ${what} on ${formatWeekdayDateLabel(date)}. Times are Pacific Time.`,
-    badge: `${events.length} item${events.length === 1 ? "" : "s"}`,
-    body: [
-      renderSection("Your schedule", renderDataTable(
-        [
-          { label: "Type", value: (event) => eventTypeLabel(event), width: "92px", nowrap: true },
-          { label: "Time (PT)", value: (event) => formatTimeRange12Hour(event.startTime, event.endTime), nowrap: true },
-          { label: "Hours", value: (event) => `${event.hours}h`, align: "right", nowrap: true },
-        ],
-        events,
-        "Nothing scheduled."
-      )),
-      renderCta("View your requests", employeeUrl),
-    ].join(""),
-  });
-
-  return {
-    to: [employee.email],
-    subject: `LeaveFlow reminder: your ${what} ${daysAhead === 1 ? "tomorrow" : `in ${daysAhead} days`}`,
-    text,
-    html
-  };
+  return { to: [to], subject: `LeaveFlow team schedule: ${range}`, text, html };
 }
 
 function missingGmailConfig() {
@@ -790,21 +839,4 @@ export async function sendRequestChangedEmail(recipients: UserProfile[], input: 
 
 export async function sendSignInEmailChangedEmail(person: UserProfile, oldEmail: string, newEmail: string, admin: UserProfile) {
   return sendEmail(buildSignInEmailChangedEmail(person, oldEmail, newEmail, admin));
-}
-
-export async function sendDayBeforeReminderEmail(admin: UserProfile, date: string, events: ReportCalendarEvent[]) {
-  return sendEmail(buildDayBeforeReminderEmail(admin, date, events));
-}
-
-export async function sendAdminReminderEmail(admin: UserProfile, date: string, events: ReportCalendarEvent[], daysAhead: number) {
-  return sendEmail(buildAdminReminderEmail(admin, date, events, daysAhead));
-}
-
-export async function sendEmployeeReminderEmail(
-  employee: { name: string; email: string },
-  date: string,
-  events: ReportCalendarEvent[],
-  daysAhead: number
-) {
-  return sendEmail(buildEmployeeReminderEmail(employee, date, events, daysAhead));
 }

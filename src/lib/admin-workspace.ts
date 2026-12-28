@@ -14,7 +14,7 @@ export type AdminFilters = {
 
 export const DEFAULT_ADMIN_FILTERS: AdminFilters = { employeeId: "all", month: "any", query: "" };
 
-export const ADMIN_TABS = ["requests", "makeups", "people", "allowances"] as const;
+export const ADMIN_TABS = ["requests", "makeups", "people", "allowances", "holidays"] as const;
 export type AdminTab = typeof ADMIN_TABS[number];
 
 export function parseAdminTab(value: string | undefined): AdminTab {

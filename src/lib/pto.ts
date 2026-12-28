@@ -1,4 +1,6 @@
 export const ORIGINAL_ADMIN_EMAIL = "apatel@scopeshealthcare.com";
+// Gets the whole team's schedule every Sunday (direct supervisor of all staff).
+export const SCHEDULE_COPY_EMAIL = "mazen@scopeshealthcare.com";
 export const PTO_ALLOWANCE_HOURS = 48;
 export const ADVANCE_NOTICE_DAYS = 14;
 
@@ -33,12 +35,13 @@ export function isLegacyRequestType(type: RequestType | string) {
 }
 
 export function requestTypeLabel(type: RequestType | string) {
-  return isExtraHours(type) ? "Extra hours" : type;
+  return isExtraHours(type) ? "Bankable PTO" : type;
 }
 
-// What the shifts attached to a request are called: extra hours earn PTO, make-up repays time off.
+// What the shifts attached to a request are called. Bankable PTO is added to the balance once worked;
+// "Scheduled hours" repay time already taken on an old 2026 request and add nothing to the balance.
 export function shiftKindLabel(type: RequestType | string) {
-  return isExtraHours(type) ? "Extra hours" : "Make-up";
+  return isExtraHours(type) ? "Bankable PTO" : "Scheduled hours";
 }
 export type MakeupStatus = "Pending" | "Worked" | "Not Worked";
 

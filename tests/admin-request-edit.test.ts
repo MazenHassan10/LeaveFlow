@@ -70,7 +70,7 @@ assert.equal(fixed.makeupEntries.some((entry) => entry.date === "2026-12-20"), f
 // Make-ups must still cover the time off.
 await assert.rejects(
   () => adminUpdateRequest(admin, midterm.id, form("Additional Time Off", "midterm", "2026-12-15", "09:00", "17:00", [["2026-12-19", "09:00", "13:00"]])),
-  /covers 4h but you're taking 8h off/
+  /cover 4h but you're taking 8h off/
 );
 
 // --- Approved PTO: the balance follows the edit ---

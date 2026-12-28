@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/src/lib/auth";
 import {
+  addCompanyHoliday,
   adminUpdateRequest,
   cancelRequest,
   changeProfileEmail,
@@ -12,6 +13,7 @@ import {
   deleteRequest,
   ensureProfile,
   normalizeDecisionNote,
+  removeCompanyHoliday,
   setRequestStatus,
   updatePendingRequest,
   updatePtoAllowance,
@@ -143,6 +145,20 @@ export async function updatePtoAllowanceAction(_previousState: ActionState, form
   }, "The allowance could not be saved.");
 }
 
+export async function addHolidayAction(_previousState: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    await addCompanyHoliday(await currentProfile(), String(formData.get("holidayDate") ?? ""), String(formData.get("holidayName") ?? ""));
+    return "Holiday added.";
+  }, "The holiday could not be added.");
+}
+
+export async function removeHolidayAction(_previousState: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    await removeCompanyHoliday(await currentProfile(), String(formData.get("holidayDate") ?? ""));
+    return "Holiday removed.";
+  }, "The holiday could not be removed.");
+}
+
 export async function setRequestStatusAction(_previousState: ActionState, formData: FormData): Promise<ActionState> {
   const status = String(formData.get("status")) as "Approved" | "Rejected";
   return runAction(async () => {
@@ -178,7 +194,7 @@ export async function verifyMakeupAction(_previousState: ActionState, formData: 
   return runAction(async () => {
     await verifyMakeup(await currentProfile(), String(formData.get("entryId")), String(formData.get("status")) as MakeupStatus);
     return "Saved.";
-  }, "The make-up shift could not be updated.");
+  }, "The shift could not be updated.");
 }
 
 type BulkOutcome = { succeeded: number; failures: string[] };
@@ -225,12 +241,12 @@ export async function bulkDecideAction(_previousState: ActionState, formData: Fo
 export async function bulkVerifyMakeupAction(_previousState: ActionState, formData: FormData): Promise<ActionState> {
   try {
     const ids = formData.getAll("entryId").map(String).filter(Boolean);
-    if (!ids.length) return { status: "error", message: "Select at least one make-up shift." };
+    if (!ids.length) return { status: "error", message: "Select at least one shift." };
     const status = String(formData.get("status")) as MakeupStatus;
     const actor = await currentProfile();
     const outcome = await runBulk(ids, (id) => verifyMakeup(actor, id, status));
     return bulkResult(status === "Worked" ? "Marked worked:" : "Marked not worked:", ids.length, outcome);
   } catch (error) {
-    return { status: "error", message: error instanceof Error ? error.message : "The make-up shifts could not be updated." };
+    return { status: "error", message: error instanceof Error ? error.message : "The shifts could not be updated." };
   }
 }

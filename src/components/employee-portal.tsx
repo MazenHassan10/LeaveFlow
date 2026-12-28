@@ -63,8 +63,8 @@ export function EmployeePortal({
           />
           <p className="form-hint">
             Beginning January 1, 2027, all time off will be managed through Paid Time Off (PTO). If you need
-            additional time off beyond your available balance, you may earn extra PTO by logging additional work
-            hours. Once approved and worked, these hours will be added to your PTO balance for the current calendar
+            additional time off beyond your available balance, you may earn Bankable PTO by working additional
+            scheduled hours. Once approved and worked, these hours will be added to your PTO balance for the current calendar
             year. Any remaining PTO at year-end may be used for time off in January of the following year, provided
             the request is submitted by December 31.
           </p>

@@ -59,7 +59,7 @@ assert.equal(say("admin.request_approved").detail, "Note: Good luck!");
 const edited = say("admin.request_updated");
 assert.equal(edited.sentence, "Ana Admin edited Eve Employee's request for Fri, Dec 11");
 assert.equal(edited.detail, "Thu, Dec 10, 9:00 AM-5:00 PM → Fri, Dec 11, 9:00 AM-5:00 PM");
-assert.equal(say("admin.makeup_worked").sentence, "Ana Admin marked Eve Employee's make-up shift on Sun, Dec 13 as worked");
+assert.equal(say("admin.makeup_worked").sentence, "Ana Admin marked Eve Employee's scheduled shift on Sun, Dec 13 as worked");
 assert.equal(say("admin.pto_allowance_updated").sentence, "Ana Admin changed Eve Employee's PTO allowance");
 assert.match(say("admin.pto_allowance_updated").detail ?? "", /48h → 40h for \d{4}/);
 assert.equal(say("admin.request_rejected").detail, "Reason: Short-staffed");

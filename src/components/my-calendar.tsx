@@ -36,7 +36,7 @@ export function MyCalendar({ profile, snapshot, month }: { profile: UserProfile;
         </div>
         <p className="my-calendar-totals">
           <span>Time off <strong>{offHours}h</strong></span>
-          <span>Extra hours and make-up hours <strong>{makeupHours}h</strong></span>
+          <span>Bankable PTO and scheduled hours <strong>{makeupHours}h</strong></span>
         </p>
       </div>
       <ReportCalendar month={month} today={today} events={events} personal />

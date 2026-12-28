@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>LeaveFlow User Guide</title><link rel="stylesheet" href="doc.css"><style>html{font-size:11.8pt}table{font-size:10.6pt}.side.wide{grid-template-columns:3.65in 1fr}.side.wide.x{grid-template-columns:3.55in 1fr}ol.steps li{padding-bottom:11px}li{margin-bottom:7px}</style></head><body>
 <p class="eyebrow">User guide</p>
 <h1 class="display" style="font-size:40pt;font-weight:900;letter-spacing:-.02em;line-height:1;margin:4px 0 10px">LeaveFlow</h1>
-<p class="intro" style="font-size:12.5pt;max-width:6in">Learn how to request time off, log additional work hours, and track the status of your requests.</p>
+<p class="intro" style="font-size:12.5pt;max-width:6in">Learn how to request time off, earn Bankable PTO, and track the status of your requests.</p>
 <figure><div class="frame crop" style="aspect-ratio:2720/1500"><img src="/Users/mazenhassan/Documents/LeaveFlow/output/playwright/leaveflow-2027/03-employee-hero.png"></div><figcaption><b>My Time Off:</b> Submit new requests using the form on the left, and view your PTO balance, upcoming time off, and request status on the right.</figcaption></figure>
 <h2 style="margin-top:20px"><span class="n">1</span>Sign In</h2>
 <div class="side">
@@ -38,28 +38,27 @@
 </section>
 
 <section>
-<h2><span class="n">3</span>Log Extra Hours</h2>
+<h2><span class="n">3</span>Earn Bankable PTO</h2>
 <div class="side wide x">
-<figure style="margin:0"><div class="frame crop" style="aspect-ratio:1096/2360"><img src="/Users/mazenhassan/Documents/LeaveFlow/output/playwright/leaveflow-2027/04-form-extra.png"></div></figure>
+<figure style="margin:0"><div class="frame crop" style="aspect-ratio:1096/2650"><img src="/Users/mazenhassan/Documents/LeaveFlow/output/playwright/leaveflow-2027/04-form-extra.png"></div></figure>
 <div><ol class="steps">
 <li>Navigate to <b>My Time Off</b>.</li>
-<li>Select <b>Extra hours (earn PTO)</b> as the request type.</li>
-<li>Provide a reason and a brief description of the work, if applicable.</li>
-<li>Under <b>Extra hours</b>, select the date and a predefined shift, or choose <b>Custom</b> to specify your start and end times.</li>
+<li>Select <b>Bankable PTO (work hours to earn PTO)</b> as the request type.</li>
+<li>Add a reason and a brief description of the work, if applicable.</li>
+<li>Under <b>Bankable PTO hours</b>, select the date. The shift is set to <b>Before work</b> (7:00 to 9:00 AM PT). To use other times, select another shift or choose <b>Custom</b>.</li>
 <li>To include multiple shifts in a single request, select <b>Add row</b> for each additional shift.</li>
 <li>Click <b>Submit request</b>.</li>
 </ol>
 <h3>Form fields</h3>
 <ul>
-<li><b>Reason (optional):</b> Briefly explain why you are requesting additional work hours.</li>
-<li><b>What you'll work on (optional):</b> Describe the tasks or projects associated with the additional work hours, or the time off these hours are intended to cover.</li>
+<li><b>Reason (optional):</b> Why you are requesting Bankable PTO hours.</li>
+<li><b>What you'll work on (optional):</b> The tasks or projects, or the time off these hours are intended to cover.</li>
 </ul>
 <h3>Important notes</h3>
 <ul>
-<li>You may log extra hours already worked or schedule additional work hours in advance.</li>
-<li>Previously worked hours are credited to your PTO balance upon administrative approval.</li>
-<li>Scheduled hours are credited to your PTO balance once completed and marked as <b>Worked</b> by an administrator.</li>
-<li>All additional PTO is credited to the calendar year in which the hours were worked.</li>
+<li>Bankable PTO hours are normally scheduled from 7:00 to 9:00 AM Pacific and must be approved by Mazen Hassan before you work them.</li>
+<li>Scheduled hours are credited to your PTO balance once an administrator marks them as <b>Worked</b>. Hours already worked are credited upon approval.</li>
+<li>Bankable PTO is credited to the calendar year in which the hours were worked.</li>
 </ul>
 </div></div>
 </section>
@@ -68,16 +67,18 @@
 <h2><span class="n">4</span>Track and Manage Your Requests</h2>
 <div class="two">
 <div>
-<figure style="margin:0 0 12px"><div class="frame crop" style="aspect-ratio:898/725"><img src="/Users/mazenhassan/Documents/LeaveFlow/output/playwright/leaveflow-2027/04-right-column.png"></div><figcaption><b>My balance:</b> View your annual PTO allowance, additional PTO earned, hours used, and remaining PTO balance.</figcaption></figure>
+<figure style="margin:0 0 12px"><div class="frame crop" style="aspect-ratio:898/725"><img src="/Users/mazenhassan/Documents/LeaveFlow/output/playwright/leaveflow-2027/04-right-column.png"></div><figcaption><b>My balance:</b> View your annual PTO allowance, Bankable PTO earned, hours used, and remaining PTO balance.</figcaption></figure>
 <h3>Request Status</h3>
 <table><tr><th>Status</th><th>Meaning</th></tr>
 <tr><td><span class="pill p-pend">Pending</span></td><td>Your request is awaiting administrative review.</td></tr>
 <tr><td><span class="pill p-ok">Approved</span></td><td>Your request has been approved.</td></tr>
 <tr><td><span class="pill p-bad">Rejected</span></td><td>Your request has been declined. The reason is available within the request details.</td></tr>
 <tr><td><span class="pill p-grey">Cancelled</span></td><td>Your request has been withdrawn.</td></tr></table>
+<h3>Weekly Schedule Email</h3>
+<p>Every Sunday at 7:00 PM Pacific, you will receive an email with your schedule for the next two weeks. It includes your regular hours, company holidays, approved time off, and approved Bankable PTO hours. Pending requests are not included.</p>
 </div>
 <div>
-<figure style="margin:0 0 12px"><div class="frame"><img src="/Users/mazenhassan/Documents/LeaveFlow/output/playwright/leaveflow-2027/05-calendar.png"></div><figcaption><b>My Calendar:</b> View your scheduled time off and additional work hours in a monthly calendar.</figcaption></figure>
+<figure style="margin:0 0 12px"><div class="frame"><img src="/Users/mazenhassan/Documents/LeaveFlow/output/playwright/leaveflow-2027/05-calendar.png"></div><figcaption><b>My Calendar:</b> View your scheduled time off and Bankable PTO hours in a monthly calendar.</figcaption></figure>
 <h3>Edit or Cancel a Request</h3>
 <ul><li><b>Pending requests:</b> Select <b>Edit</b> to modify your request or <b>Cancel request</b> to withdraw it.</li>
 <li><b>Approved requests:</b> Contact your administrator to request changes or cancellations.</li></ul>

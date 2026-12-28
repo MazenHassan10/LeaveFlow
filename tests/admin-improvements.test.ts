@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type { AppSnapshot, TimeOffRequest, UserProfile } from "../src/lib/app-data";
-import { buildAdminReminderEmail, buildEmployeeReminderEmail, buildRequestDecisionEmail } from "../src/lib/email";
+import { buildRequestDecisionEmail } from "../src/lib/email";
 import { buildApprovalGroups, DEFAULT_APPROVAL_FILTERS, filterApprovalGroups, requestMonths } from "../src/lib/approval-groups";
 import { auditActionLabel } from "../src/lib/audit-labels";
 import { buildDetailRows, buildSummaryRows, toCsv } from "../src/lib/payroll-export";
@@ -41,16 +41,6 @@ assert.match(decisionEmail.html, /short-staffed that week/);
 assert.match(decisionEmail.html, /Hi Jordan,/);
 assert.match(decisionEmail.text, /Decided by: Ana Admin/);
 assert.match(decisionEmail.text, /Tue, Nov 3/, "weekday dates in emails");
-
-// ---------- Reminder polish ----------
-const event = { id: "e", date: "2026-10-30", type: "makeup" as const, employeeName: "Jordan", employeeEmail: "emp@example.com", startTime: "08:00", endTime: "09:00", hours: 1, requestId: "r", employeeId: "e", requestType: "Additional Time Off" as const, reason: "" };
-const adminReminder = buildAdminReminderEmail(admin, "2026-10-30", [event], 4);
-assert.match(adminReminder.html, /Hi Ana Admin,/);
-assert.match(adminReminder.text, /in 4 days \(Fri, Oct 30\)/);
-assert.match(adminReminder.html, /width:92px;white-space:nowrap;[^>]*>\s*Make-up/, "Type column is wide and does not wrap");
-const employeeReminder = buildEmployeeReminderEmail({ name: "Jordan", email: "emp@example.com" }, "2026-10-30", [event], 1);
-assert.match(employeeReminder.html, /Hi Jordan,/);
-assert.match(employeeReminder.html, /Fri, Oct 30/);
 
 // ---------- Audit labels ----------
 assert.equal(auditActionLabel("admin.request_approved"), "Approved a request");
@@ -129,7 +119,7 @@ assert.deepEqual(adam.slice(4), [4, 8, 0, 12, 9, 8, 0, 1, 44, 0, 0, 0, 0, 0]);
 assert.equal(summary.some((row) => row[0] === "Owner"), false, "owner account excluded");
 
 const detail = buildDetailRows(snapshot, "2026-11");
-assert.deepEqual(detail.slice(1).map((row) => `${row[0]} ${row[4]}`), ["2026-11-02 Time off", "2026-11-04 Time off", "2026-11-08 Make-up", "2026-11-09 Make-up"]);
+assert.deepEqual(detail.slice(1).map((row) => `${row[0]} ${row[4]}`), ["2026-11-02 Time off", "2026-11-04 Time off", "2026-11-08 Scheduled hours", "2026-11-09 Scheduled hours"]);
 assert.equal(detail[4][9], "Not yet marked");
 
 const csv = toCsv(summary);

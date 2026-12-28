@@ -5,12 +5,12 @@ import {
   formatCivilDate,
   formatTime12Hour,
   formatWeekdayDateLabel,
+  isCivilDate,
   losAngelesDate,
   losAngelesDateTime,
   losAngelesYear,
   shiftHasEnded
 } from "./app-time";
-import { buildReportCalendarEvents } from "./report-calendar";
 import { planConversion, type ConversionPlan, type LegacyRequest } from "./policy-conversion";
 import { sendNewRequestEmail, sendRequestChangedEmail, sendRequestDecisionEmail, sendSignInEmailChangedEmail, type RequestEmailKind } from "./email";
 import {
@@ -123,6 +123,11 @@ export type AppSnapshot = {
   auditEvents: AuditEvent[];
 };
 
+export type CompanyHoliday = {
+  date: string; // YYYY-MM-DD
+  name: string;
+};
+
 type AuthUser = {
   id: string;
   email: string;
@@ -159,6 +164,7 @@ const pool = process.env.DATABASE_URL ? new Pool({ connectionString: normalizeDa
 type EmailNotificationStatus = "Sending" | "Sent" | "Failed";
 
 const memoryEmailNotifications = new Set<string>();
+let memoryHolidays: CompanyHoliday[] = [];
 
 const memory: AppSnapshot = {
   profiles: [
@@ -566,9 +572,48 @@ export async function getRequestDetails(requestId: string): Promise<RequestDetai
   };
 }
 
-export async function getApprovedEventsForDate(date: string) {
-  const snapshot = await getSnapshot();
-  return buildReportCalendarEvents(snapshot).filter((event) => event.date === date);
+export async function getCompanyHolidays(): Promise<CompanyHoliday[]> {
+  if (!pool) return structuredClone(memoryHolidays);
+  const result = await pool.query("select holiday_date, name from company_holidays order by holiday_date asc");
+  return result.rows.map((row) => ({ date: formatDateValue(row.holiday_date), name: row.name }));
+}
+
+const MAX_HOLIDAY_NAME_LENGTH = 80;
+
+export async function addCompanyHoliday(actor: UserProfile, date: string, rawName: string) {
+  if (!isAdmin(actor)) throw new Error("Admin access required.");
+  if (!isCivilDate(date)) throw new Error("Choose the date of the holiday.");
+  const name = rawName.replace(/\s+/g, " ").trim();
+  if (!name) throw new Error("Enter the name of the holiday.");
+  if (name.length > MAX_HOLIDAY_NAME_LENGTH) throw new Error(`The name must be ${MAX_HOLIDAY_NAME_LENGTH} characters or fewer.`);
+  const duplicate = `${formatWeekdayDateLabel(date)} is already on the holiday list. Remove it first to change it.`;
+
+  if (!pool) {
+    if (memoryHolidays.some((holiday) => holiday.date === date)) throw new Error(duplicate);
+    memoryHolidays = [...memoryHolidays, { date, name }].sort((left, right) => left.date.localeCompare(right.date));
+  } else {
+    const result = await pool.query(
+      "insert into company_holidays (holiday_date, name) values ($1, $2) on conflict (holiday_date) do nothing returning holiday_date",
+      [date, name]
+    );
+    if (!result.rows[0]) throw new Error(duplicate);
+  }
+  await audit(actor.email, "admin.holiday_added", "company_holiday", date, { name, date });
+}
+
+export async function removeCompanyHoliday(actor: UserProfile, date: string) {
+  if (!isAdmin(actor)) throw new Error("Admin access required.");
+  if (!isCivilDate(date)) throw new Error("That holiday no longer exists.");
+  let name: string | undefined;
+  if (!pool) {
+    name = memoryHolidays.find((holiday) => holiday.date === date)?.name;
+    memoryHolidays = memoryHolidays.filter((holiday) => holiday.date !== date);
+  } else {
+    const result = await pool.query("delete from company_holidays where holiday_date = $1 returning name", [date]);
+    name = result.rows[0]?.name;
+  }
+  if (name === undefined) throw new Error("That holiday no longer exists.");
+  await audit(actor.email, "admin.holiday_removed", "company_holiday", date, { name, date });
 }
 
 export async function claimEmailNotification(notificationType: string, eventKey: string, recipientEmail: string) {
@@ -653,11 +698,11 @@ export function parseMakeupEntries(formData: FormData): ParsedMakeupEntry[] {
 
     if (!hasAnyValue) continue;
     if (!date || !startTime || !endTime) {
-      throw new Error("Each make-up row needs a date, start time, and end time.");
+      throw new Error("Each shift needs a date, start time, and end time.");
     }
 
     const plannedHours = calculateHours(startTime, endTime);
-    if (!plannedHours) throw new Error("Make-up rows must have a valid start and end.");
+    if (!plannedHours) throw new Error("Each shift must have a valid start and end.");
 
     entries.push({ date, startTime, endTime, plannedHours });
   }
@@ -1108,7 +1153,7 @@ async function resolvePriorYearHours(
   if (options.enforce && roundHours(payload.requestedHours - prior) > available) {
     throw new Error(prior > 0
       ? `Insufficient PTO balance. This request requires ${hoursText(payload.requestedHours)}, but only ${hoursText(prior)} from ${year - 1} and ${hoursText(Math.max(available, 0))} for ${year} are available. ` +
-        "Additional PTO must first be earned by working approved extra hours."
+        "Additional PTO must first be earned by working approved Bankable PTO hours."
       : insufficientPtoMessage(payload.requestedHours, available, year));
   }
   return prior;
@@ -1121,7 +1166,7 @@ function employeePayload(payload: RequestPayload): RequestPayload {
 
 function priorYearNotReadyMessage(prior: number, remaining: number, year: number) {
   return `This request uses ${hoursText(prior)} from ${year}, but only ${hoursText(Math.max(remaining, 0))} are available. ` +
-    "The associated additional work hours must be completed and marked as Worked before this request can be approved.";
+    "The associated Bankable PTO hours must be completed and marked as Worked before this request can be approved.";
 }
 
 async function ptoHoursByYear(db: Queryable, requestId: string) {
@@ -1145,7 +1190,7 @@ async function remainingPto(db: Queryable, employeeId: string, year: number) {
 
 function insufficientPtoMessage(needed: number, remaining: number, year: number) {
   return `Insufficient PTO balance. This request requires ${hoursText(needed)}, but only ${hoursText(Math.max(remaining, 0))} are available for ${year}. ` +
-    "Additional PTO must first be earned by working approved extra hours.";
+    "Additional PTO must first be earned by working approved Bankable PTO hours.";
 }
 
 function hoursText(hours: number) {
@@ -1153,7 +1198,7 @@ function hoursText(hours: number) {
 }
 
 function earnedPtoInUseMessage(year: number) {
-  return `PTO earned from these extra hours has already been used in ${year}. ` +
+  return `PTO earned from these Bankable PTO hours has already been used in ${year}. ` +
     "Change or remove that time off first.";
 }
 
@@ -1249,7 +1294,7 @@ export function parseRequestPayload(formData: FormData, options: { honorLegacy?:
   const makeupEntries = parseMakeupEntries(formData);
 
   if (isExtraHours(requestType)) {
-    if (!makeupEntries.length) throw new Error("Add at least one extra-hours shift.");
+    if (!makeupEntries.length) throw new Error("Add at least one Bankable PTO shift.");
     const workNote = String(formData.get("workNote") || "").trim().slice(0, 500);
     return { requestType, reason, segmentDate: "", segmentStart: "", segmentEnd: "", requestedHours: 0, makeupEntries, usePriorYear: false, workNote };
   }
@@ -1263,24 +1308,24 @@ export function parseRequestPayload(formData: FormData, options: { honorLegacy?:
   if (!/^\d{4}-\d{2}-\d{2}$/.test(segmentDate)) throw new Error("Pick the date of the time off.");
   if (!requestedHours) throw new Error("Requested time must have a valid start and end.");
   if (requestType === "PTO" && makeupEntries.length) {
-    throw new Error("PTO requests can't include make-up hours.");
+    throw new Error("PTO requests can't include scheduled hours.");
   }
   if (isLegacyRequestType(requestType) && !options.honorLegacy) {
     if (segmentDate >= NEW_POLICY_START) {
       throw new Error(
-        "From January 1, 2027 time off is PTO only. If you need more PTO, request extra hours and work them first."
+        "From January 1, 2027 time off is PTO only. If you need more PTO, request Bankable PTO and work those hours first."
       );
     }
     if (makeupEntries.some((entry) => entry.date > LEGACY_MAKEUP_DEADLINE)) {
-      throw new Error("Make-up hours must be finished by January 31, 2027.");
+      throw new Error("Scheduled hours must be finished by January 31, 2027.");
     }
   }
   if (requestType !== "PTO") {
-    if (!makeupHours) throw new Error("Additional time off requires a make-up plan.");
+    if (!makeupHours) throw new Error("Additional time off requires scheduled hours to cover it.");
     if (makeupHours < requestedHours) {
       throw new Error(
-        `Your make-up plan covers ${makeupHours}h but you're taking ${requestedHours}h off. ` +
-        `Add ${roundHours(requestedHours - makeupHours)}h more make-up time.`
+        `Your scheduled hours cover ${makeupHours}h but you're taking ${requestedHours}h off. ` +
+        `Add ${roundHours(requestedHours - makeupHours)}h more.`
       );
     }
   }
@@ -1920,7 +1965,7 @@ export async function deleteRequest(actor: UserProfile, requestId: string) {
 function assertShiftEnded(date: string, endTime: string, status: MakeupStatus, now: Date) {
   if (status === "Pending" || shiftHasEnded(date, endTime, now)) return;
   throw new Error(
-    `That make-up shift hasn't ended yet. You can mark it after ${formatTime12Hour(endTime)} PT on ${formatWeekdayDateLabel(date)}.`
+    `That shift hasn't ended yet. You can mark it after ${formatTime12Hour(endTime)} PT on ${formatWeekdayDateLabel(date)}.`
   );
 }
 
@@ -1929,12 +1974,12 @@ export async function verifyMakeup(actor: UserProfile, entryId: string, status: 
   if (!isAdmin(actor)) throw new Error("Admin access required.");
   if (!pool) {
     if (!memory.requests.some((request) => request.makeupEntries.some((item) => item.id === entryId))) {
-      throw new Error("That make-up shift no longer exists.");
+      throw new Error("That shift no longer exists.");
     }
     for (const request of memory.requests) {
       const entry = request.makeupEntries.find((item) => item.id === entryId);
       if (entry) {
-        if (request.employeeId === actor.id) throw new Error("You cannot verify your own make-up hours.");
+        if (request.employeeId === actor.id) throw new Error("You cannot confirm your own shifts.");
         assertShiftEnded(entry.date, entry.endTime, status, now);
         const previous = entry.verificationStatus;
         entry.verificationStatus = status;
@@ -1957,9 +2002,9 @@ export async function verifyMakeup(actor: UserProfile, entryId: string, status: 
      where e.id = $1`,
     [entryId]
   );
-  if (!owner.rows[0]) throw new Error("That make-up shift no longer exists.");
+  if (!owner.rows[0]) throw new Error("That shift no longer exists.");
   if (owner.rows[0].employee_id === actor.id) {
-    throw new Error("You cannot verify your own make-up hours.");
+    throw new Error("You cannot confirm your own shifts.");
   }
   assertShiftEnded(formatDateValue(owner.rows[0].makeup_date), String(owner.rows[0].end_time).slice(0, 5), status, now);
   const makeupDate = formatDateValue(owner.rows[0].makeup_date);
@@ -2085,7 +2130,7 @@ export async function applyLegacyConversion(actorEmail: string): Promise<Convers
            select employee_id, 'Extra Hours', $2, 0, total_makeup_hours, false, true, status, approver_email, approved_at, submitted_at
            from time_off_requests where id = $1
            returning id`,
-          [request.id, `Make-up hours for the day off on ${request.date}, now extra hours under the 2027 PTO policy.`]
+          [request.id, `Bankable PTO hours for the time off on ${request.date}.`]
         );
         await client.query("update makeup_plan_entries set request_id = $2 where request_id = $1", [request.id, extra.rows[0].id]);
       }

@@ -26,6 +26,7 @@ assert.equal(entries[0].plannedHours, 2.5);
 assert.equal(entries[1].plannedHours, 2);
 
 const expectedPresetHours = new Map([
+  ["before-work", 2],
   ["full-day", 8],
   ["first-half", 4],
   ["second-half", 4],
@@ -48,7 +49,7 @@ assert.equal(shiftPresetFor("unknown").value, "custom");
 
 assert.throws(
   () => parseMakeupEntries(formData([["2026-07-10", "09:00", ""]])),
-  /Each make-up row needs/
+  /Each shift needs/
 );
 
 assert.throws(
@@ -69,8 +70,8 @@ function ptoForm(rows: Array<[string, string, string]>) {
 
 assert.throws(
   () => parseRequestPayload(ptoForm([["2026-07-10", "09:00", "11:00"]])),
-  /PTO requests can't include make-up hours/
+  /PTO requests can't include scheduled hours/
 );
 assert.equal(parseRequestPayload(ptoForm([])).makeupEntries.length, 0);
 
-console.log("Make-up plan parsing tests passed.");
+console.log("Shift parsing tests passed.");

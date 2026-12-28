@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type KeyboardEvent } from "react";
-import type { AppSnapshot } from "@/src/lib/app-data";
+import type { AppSnapshot, CompanyHoliday } from "@/src/lib/app-data";
 import {
   ADMIN_TABS,
   buildAttentionCounts,
@@ -14,6 +14,7 @@ import {
 import { requestMonths } from "@/src/lib/approval-groups";
 import { monthLabel } from "@/src/lib/report-calendar";
 import { AdminAllowancesTab } from "./admin-allowances-tab";
+import { AdminHolidaysTab } from "./admin-holidays-tab";
 import { AdminMakeupsTab } from "./admin-makeups-tab";
 import { AdminPeopleTab } from "./admin-people-tab";
 import { AdminRequestsTab, type RequestView } from "./admin-requests-tab";
@@ -24,16 +25,18 @@ const TAB_LABELS: Record<AdminTab, string> = {
   makeups: "Shifts to confirm",
   people: "People",
   allowances: "PTO allowances",
+  holidays: "Holidays",
 };
 
 type AdminWorkspaceProps = {
   snapshot: AppSnapshot;
+  holidays: CompanyHoliday[];
   viewerId?: string;
   now: string; // Pacific "YYYY-MM-DD HH:MM", computed on the server so it matches the first render
   initialTab: AdminTab;
 };
 
-export function AdminWorkspace({ snapshot, viewerId, now, initialTab }: AdminWorkspaceProps) {
+export function AdminWorkspace({ snapshot, holidays, viewerId, now, initialTab }: AdminWorkspaceProps) {
   const today = now.slice(0, 10);
   const [filters, setFilters] = useState<AdminFilters>(DEFAULT_ADMIN_FILTERS);
   const [tab, setTab] = useState<AdminTab>(initialTab);
@@ -145,6 +148,7 @@ export function AdminWorkspace({ snapshot, viewerId, now, initialTab }: AdminWor
         ) : null}
         {tab === "people" ? <AdminPeopleTab snapshot={snapshot} filters={filters} viewerId={viewerId} /> : null}
         {tab === "allowances" ? <AdminAllowancesTab snapshot={snapshot} filters={filters} /> : null}
+        {tab === "holidays" ? <AdminHolidaysTab holidays={holidays} today={today} /> : null}
       </div>
     </div>
   );

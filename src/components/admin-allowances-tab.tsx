@@ -74,7 +74,7 @@ function AllowanceRow({ profile, balance }: { profile: UserProfile; balance?: Pt
         <span className={`usage-bar ${tone}`} role="img" aria-label={`${used} of ${available} hours used`}>
           <span style={{ width: `${Math.round(ratio * 100)}%` }} />
         </span>
-        <small className={tone === "is-empty" ? "usage-empty" : undefined}>{used}h used{earned ? ` · ${earned}h earned` : ""} · {Math.max(left, 0)}h remaining</small>
+        <small className={tone === "is-empty" ? "usage-empty" : undefined}>{used}h used{earned ? ` · ${earned}h Bankable PTO earned` : ""} · {Math.max(left, 0)}h remaining</small>
       </span>
       <span role="cell" className="align-end row-actions">
         {dirty ? (

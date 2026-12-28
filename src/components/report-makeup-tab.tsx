@@ -99,7 +99,7 @@ export function ReportMakeupTab({ rows, today, monthName }: { rows: MonthPersonR
           </section>
         );
       }) : (
-        <p className="empty">No {filter === "all" ? "" : `${FILTERS.find((option) => option.value === filter)!.label.toLowerCase()} `}extra or make-up shifts in {monthName}.</p>
+        <p className="empty">No {filter === "all" ? "" : `${FILTERS.find((option) => option.value === filter)!.label.toLowerCase()} `}Bankable PTO or scheduled shifts in {monthName}.</p>
       )}
     </div>
   );

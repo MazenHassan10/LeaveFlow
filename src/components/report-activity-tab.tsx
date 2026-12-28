@@ -10,7 +10,7 @@ const FILTERS: Array<{ value: Filter; label: string }> = [
   { value: "all", label: "Everything" },
   { value: "decisions", label: "Decisions" },
   { value: "requests", label: "Requests" },
-  { value: "makeup", label: "Make-up marks" },
+  { value: "makeup", label: "Shift confirmations" },
   { value: "people", label: "People" },
 ];
 const PAGE_SIZE = 25;

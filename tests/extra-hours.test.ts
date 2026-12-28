@@ -95,7 +95,7 @@ assert.throws(() => parseRequestPayload(timeOff("Vacation", "2027-02-01", "09:00
 }
 
 // Extra hours need at least one shift.
-await assert.rejects(() => createTimeOffRequest(employee, extraHours("nothing", [])), /at least one extra-hours shift/);
+await assert.rejects(() => createTimeOffRequest(employee, extraHours("nothing", [])), /at least one Bankable PTO shift/);
 
 // Hours already worked can be logged afterwards: approving them adds them to that year's PTO at once.
 const balance = async () => (await getSnapshot()).balances[employee.id];
@@ -117,7 +117,7 @@ await deleteRequest(admin, logged.id);
 const bigPto = () => timeOff("PTO", "2027-03-10", "09:00", "21:00");
 const approve = async (reason: string) => setRequestStatus(admin, (await find(reason)).id, "Approved");
 await createTimeOffRequest(employee, bigPto());
-await assert.rejects(() => approve("PTO 2027-03-10"), /requires 12 hours, but only 8 hours are available for 2027.*extra hours/);
+await assert.rejects(() => approve("PTO 2027-03-10"), /requires 12 hours, but only 8 hours are available for 2027.*Bankable PTO hours/);
 
 await createTimeOffRequest(employee, extraHours("campaign launch", [["2027-03-01", "17:00", "19:00"], ["2027-03-02", "17:00", "19:00"]]));
 const extra = await find("campaign launch");
@@ -156,4 +156,4 @@ await verifyMakeup(admin, extra.makeupEntries[0].id, "Not Worked", afterShifts);
 await createTimeOffRequest(employee, bigPto());
 await assert.rejects(() => approve("PTO 2027-03-10"), /only 10 hours are available/);
 
-console.log("Extra hours (earned PTO) tests passed.");
+console.log("Bankable PTO tests passed.");

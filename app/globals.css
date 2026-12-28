@@ -3327,6 +3327,18 @@ nav a:hover .nav-icon {
 .makeup-table .data-row { grid-template-columns: 24px minmax(0, 1.2fr) minmax(0, 1.3fr) 56px 232px; }
 .people-table .data-row { grid-template-columns: minmax(0, 1.8fr) minmax(0, 0.8fr) minmax(0, 0.8fr) 232px; }
 .allowance-table .data-row { grid-template-columns: minmax(0, 1.4fr) 120px minmax(0, 1.4fr) 172px; }
+.holiday-table .data-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) 140px; }
+
+.holidays-tab { display: grid; gap: var(--space-4); }
+
+.holiday-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) 140px;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.holiday-form .action-error { grid-column: 1 / -1; }
 
 /* People actions sit in fixed slots [Edit][Delete] so Edit stays put on rows without Delete (your own row). */
 .people-table .row-actions {
@@ -3469,6 +3481,9 @@ nav a:hover .nav-icon {
   .people-table .data-row > .row-actions,
   .allowance-table .data-row > .row-actions { grid-column: 1 / -1; justify-content: flex-start; }
   .allowance-table .data-row > .usage { grid-column: 1 / -1; }
+  .holiday-form { grid-template-columns: minmax(0, 1fr); }
+  .holiday-table .data-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .holiday-table .data-row > .row-actions { grid-column: 2; grid-row: 1 / span 2; width: auto; }
   .align-end { justify-self: start; text-align: left; }
 
   /* Row buttons share one line on phones instead of each taking the full width. */

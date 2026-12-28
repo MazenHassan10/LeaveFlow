@@ -94,7 +94,7 @@ export function AdminRequestCard({ request, profiles, viewerId, now, ptoRemainin
         {employeeEmail ? <span title={employeeEmail}>{employeeEmail}</span> : null}
         {isExtraHours(request.requestType) ? (
           <span>
-            Extra hours · {request.totalMakeupHours}h planned
+            Bankable PTO · {request.totalMakeupHours}h planned
             {request.status === "Approved"
               ? ` · ${Number(request.makeupEntries.filter((entry) => entry.verificationStatus === "Worked").reduce((total, entry) => total + entry.plannedHours, 0).toFixed(2))}h worked and added to PTO`
               : ""}
@@ -102,7 +102,7 @@ export function AdminRequestCard({ request, profiles, viewerId, now, ptoRemainin
         ) : (
           <span>
             {request.requestType} · {request.totalRequestedHours}h requested
-            {request.totalMakeupHours ? ` · ${request.totalMakeupHours}h make-up planned` : ""}
+            {request.totalMakeupHours ? ` · ${request.totalMakeupHours}h scheduled` : ""}
             {priorYearSplitLabel(request) ? ` · ${priorYearSplitLabel(request)}` : ""}
           </span>
         )}

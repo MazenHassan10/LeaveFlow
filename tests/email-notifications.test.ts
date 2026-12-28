@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { buildDayBeforeReminderEmail, buildNewRequestEmail, buildRequestDecisionEmail } from "../src/lib/email";
+import { buildNewRequestEmail, buildRequestDecisionEmail } from "../src/lib/email";
 import type { TimeOffRequest, UserProfile } from "../src/lib/app-data";
 
 process.env.DATABASE_URL = "";
@@ -11,10 +11,6 @@ const {
   setRequestStatus,
   updateProfile
 } = await import("../src/lib/app-data");
-const {
-  sendScheduledReminders,
-  shouldSendDayBeforeReminders
-} = await import("../src/lib/reminders");
 
 const admin: UserProfile = {
   id: "admin-id",
@@ -90,31 +86,6 @@ assert.match(rejectedEmail.html, /Request rejected/);
 assert.match(rejectedEmail.html, /Rejected/);
 assert.match(rejectedEmail.html, /View my requests/);
 
-const reminderEmail = buildDayBeforeReminderEmail(admin, "2026-07-02", [
-  {
-    id: "event-id",
-    date: "2026-07-02",
-    type: "makeup",
-    employeeName: "Employee User",
-    employeeEmail: "employee@example.com",
-    startTime: "18:00",
-    endTime: "20:00",
-    hours: 2,
-    requestId: "r",
-    employeeId: "e",
-    requestType: "Additional Time Off",
-    reason: ""
-  }
-]);
-assert.deepEqual(reminderEmail.to, ["admin@example.com"]);
-assert.match(reminderEmail.text, /Make-up: Employee User/);
-assert.match(reminderEmail.text, /6:00 PM-8:00 PM/);
-assert.match(reminderEmail.html, /Approved events reminder/);
-assert.match(reminderEmail.html, /Open reports/);
-
-assert.equal(shouldSendDayBeforeReminders(new Date("2026-07-01T15:00:00.000Z")), true);
-assert.equal(shouldSendDayBeforeReminders(new Date("2026-07-01T14:00:00.000Z")), false);
-
 const owner = await ensureProfile({ id: "email-owner", email: "admin@leaveflow.local", name: "Owner Admin" });
 const reminderEmployee = await ensureProfile({ id: "email-employee", email: "email.employee@example.com", name: "Email Employee" });
 await updateProfile(owner, reminderEmployee.id, "Employee", "Active");
@@ -134,17 +105,5 @@ const snapshot = await getSnapshot();
 const reminderRequest = snapshot.requests.find((item) => item.employeeId === reminderEmployee.id && item.reason === "Reminder coverage");
 assert.ok(reminderRequest);
 await setRequestStatus(owner, reminderRequest.id, "Approved");
-
-const firstReminder = await sendScheduledReminders(new Date("2026-07-01T15:00:00.000Z"));
-assert.equal(firstReminder.skipped, false);
-const dayBefore = firstReminder.leads.find((lead) => lead.daysAhead === 1);
-assert.equal(dayBefore?.date, "2026-07-02");
-assert.equal(dayBefore?.events, 1);
-
-// Re-running the same hour must not resend anything.
-const secondReminder = await sendScheduledReminders(new Date("2026-07-01T15:00:00.000Z"));
-assert.equal(secondReminder.skipped, false);
-assert.equal(secondReminder.sent, 0);
-assert.equal(secondReminder.failed, 0);
 
 console.log("Email notification tests passed.");

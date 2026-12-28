@@ -47,7 +47,7 @@ export function DecisionControls({ requestId }: { requestId: string }) {
               maxLength={500}
               rows={3}
               autoFocus
-              placeholder={rejecting ? "e.g. We're short-staffed that week. Could you move it to the following week?" : "e.g. Approved. Please confirm the Thanksgiving make-up."}
+              placeholder={rejecting ? "e.g. We're short-staffed that week. Could you move it to the following week?" : "e.g. Approved. Please hand over open tasks before you leave."}
             />
           </label>
           <div className="decision-buttons">

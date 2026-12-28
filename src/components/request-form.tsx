@@ -29,6 +29,8 @@ type TimeSelection = {
   endTime: string;
 };
 
+const BANKABLE_DEFAULT_PRESET: ShiftPresetValue = "before-work";
+
 const initialState: SubmitRequestState = {
   status: "idle",
   message: ""
@@ -39,7 +41,7 @@ const initialState: SubmitRequestState = {
 function requestTypeOptionsFor(today: string, currentType?: string) {
   const options = [
     { value: "PTO", label: "PTO" },
-    { value: "Extra Hours", label: "Extra hours (earn PTO)" },
+    { value: "Extra Hours", label: "Bankable PTO (work hours to earn PTO)" },
   ];
   for (const legacy of ["Additional Time Off", "Emergency/Exception"]) {
     if (today < NEW_POLICY_START) options.push({ value: legacy, label: `${legacy} (2026 dates only)` });
@@ -48,10 +50,17 @@ function requestTypeOptionsFor(today: string, currentType?: string) {
   return options;
 }
 
-const shiftPresetOptions = SHIFT_PRESETS.map((preset) => ({
+const bankablePresetOptions = SHIFT_PRESETS.map((preset) => ({
   value: preset.value,
   label: `${preset.label}${preset.hours ? ` (${preset.hours}h)` : ""}`,
 }));
+const shiftPresetOptions = bankablePresetOptions.filter((option) => option.value !== BANKABLE_DEFAULT_PRESET);
+
+// A new Bankable PTO row starts on 7:00 to 9:00 AM; the old request types start empty.
+function newShiftTimes(requestType: string): TimeSelection {
+  const preset = shiftPresetFor(isExtraHours(requestType) ? BANKABLE_DEFAULT_PRESET : "custom");
+  return { preset: preset.value, startTime: preset.startTime, endTime: preset.endTime };
+}
 
 function presetForTimes(startTime: string, endTime: string): ShiftPresetValue {
   return SHIFT_PRESETS.find((preset) => preset.value !== "custom" && preset.startTime === startTime && preset.endTime === endTime)?.value ?? "custom";
@@ -148,8 +157,18 @@ export function RequestForm({ ptoRemaining, plannedExtraHours = 0, editRequest, 
   function addMakeupRow() {
     setMakeupRows((rows) => [
       ...rows,
-      { id: Math.max(...rows.map((row) => row.id)) + 1, date: "", preset: "custom", startTime: "", endTime: "" }
+      { id: Math.max(...rows.map((row) => row.id)) + 1, date: "", ...newShiftTimes(requestType) }
     ]);
+  }
+
+  // Rows nobody has filled in yet follow the type's usual time; anything typed is kept.
+  function changeRequestType(next: string) {
+    const previousTimes = newShiftTimes(requestType);
+    setMakeupRows((rows) => rows.map((row) => !row.date && row.startTime === previousTimes.startTime && row.endTime === previousTimes.endTime
+      ? { ...row, ...newShiftTimes(next) }
+      : row
+    ));
+    setRequestType(next);
   }
 
   function removeMakeupRow(id: number) {
@@ -227,14 +246,14 @@ export function RequestForm({ ptoRemaining, plannedExtraHours = 0, editRequest, 
           value={requestType}
           options={requestTypeOptions}
           placeholder="Choose request type"
-          onChange={setRequestType}
+          onChange={changeRequestType}
         />
       </label>
       <label>
         {earnsPto ? "Reason (optional)" : "Reason"}
         <textarea
           name="reason"
-          placeholder={earnsPto ? "Briefly explain why you are requesting additional work hours." : "Briefly describe the reason for your time off."}
+          placeholder={earnsPto ? "Briefly explain why you are requesting Bankable PTO hours." : "Briefly describe the reason for your time off."}
           defaultValue={editRequest?.reason ?? ""}
         />
       </label>
@@ -244,17 +263,17 @@ export function RequestForm({ ptoRemaining, plannedExtraHours = 0, editRequest, 
           <textarea
             name="workNote"
             maxLength={500}
-            placeholder="Describe the tasks or projects associated with the additional work hours, or the time off these hours are intended to cover."
+            placeholder="Describe the tasks or projects associated with the Bankable PTO hours, or the time off these hours are intended to cover."
             defaultValue={editRequest?.workNote ?? ""}
           />
         </label>
       ) : null}
       {earnsPto ? (
         <p className="notice info">
-          {isAdmin ? "Log" : "You may log"} extra hours already worked or schedule additional work hours in advance. Completed hours
-          will be credited to {isAdmin ? "the user's" : "your"} PTO balance upon administrative approval. Scheduled hours will be credited once
-          the shift has been completed and confirmed by an administrator. All earned PTO is applied to the calendar
-          year in which the additional hours were worked.
+          Schedule Bankable PTO hours in advance, or log approved hours that have already been worked. Completed hours
+          will be credited to {isAdmin ? "the user's" : "your"} PTO balance upon administrative approval. Upcoming hours will be credited once
+          the shift has been completed and confirmed by an administrator. All Bankable PTO is applied to the calendar
+          year in which the hours were worked.
         </p>
       ) : (
       <>
@@ -299,7 +318,7 @@ export function RequestForm({ ptoRemaining, plannedExtraHours = 0, editRequest, 
       )}
       {legacyTooLate ? (
         <p className="notice warning" role="alert">
-          From January 1, 2027 time off is PTO only, so this will be refused. Choose PTO, or request extra hours first to earn more.
+          From January 1, 2027 time off is PTO only, so this will be refused. Choose PTO, or request Bankable PTO first to earn more.
         </p>
       ) : null}
       {/* Only admins see the balance and choose which year pays; employees just ask for the time off. */}
@@ -314,7 +333,7 @@ export function RequestForm({ ptoRemaining, plannedExtraHours = 0, editRequest, 
               <strong>{fromPrior}h</strong> from {dateYear - 1}
               {requestedHours > fromPrior ? <> and <strong>{roundHours(requestedHours - fromPrior)}h</strong> from {dateYear}</> : null}.
               {" "}{priorAvailable}h {priorAvailable === 1 ? "is" : "are"} available from {dateYear - 1}
-              {plannedExtraHours > 0 ? `, counting ${plannedExtraHours}h of extra hours that still have to be worked before this can be approved` : ""}.
+              {plannedExtraHours > 0 ? `, counting ${plannedExtraHours}h of Bankable PTO that still have to be worked before this can be approved` : ""}.
             </p>
           ) : null}
           {!usePriorYear ? <p className="form-hint">This will come out of {dateYear} PTO only. Unused {dateYear - 1} hours end on December 31.</p> : null}
@@ -323,19 +342,25 @@ export function RequestForm({ ptoRemaining, plannedExtraHours = 0, editRequest, 
       {isAdmin && requestType === "PTO" && dateYear === balanceYear ? (
         <p className={`notice ${exceedsPto ? "warning" : "info"}`} role={exceedsPto ? "alert" : undefined}>
           {exceedsPto
-            ? `This needs ${requestedHours}h of PTO but ${isAdmin ? "they" : "you"} only have ${ptoRemaining}h remaining, so it will be refused. More PTO is earned by working approved extra hours first.`
+            ? `This needs ${requestedHours}h of PTO but ${isAdmin ? "they" : "you"} only have ${ptoRemaining}h remaining, so it will be refused. More PTO is earned by working approved Bankable PTO hours first.`
             : `${isAdmin ? "They have" : "You have"} ${ptoRemaining}h of PTO remaining this year${isAdmin && editRequest?.status === "Approved" && editRequest.requestType === "PTO" ? ", counting this request's own hours" : ""}.`}
         </p>
       ) : null}
       {hasShiftRows ? (
         <>
         <div className="split">
-          <h3>{earnsPto ? "Extra hours" : "Make-up plan"}</h3>
+          <h3>{earnsPto ? "Bankable PTO hours" : "Scheduled hours"}</h3>
           <button className="btn-ghost compact" type="button" onClick={addMakeupRow}>
             <IconPlus />
             Add row
           </button>
         </div>
+        {earnsPto ? (
+          <p className="form-hint">
+            Bankable PTO hours are normally scheduled from 7:00 to 9:00 AM Pacific and must be approved by
+            Mazen Hassan before {isAdmin ? "they are worked" : "you work them"}.
+          </p>
+        ) : null}
         <div className="makeup-plan-rows">
           {makeupRows.map((row) => (
             <div className="makeup-plan-row" key={row.id}>
@@ -355,7 +380,7 @@ export function RequestForm({ ptoRemaining, plannedExtraHours = 0, editRequest, 
                   Shift
                   <DropdownField
                     value={row.preset}
-                    options={shiftPresetOptions}
+                    options={earnsPto ? bankablePresetOptions : shiftPresetOptions}
                     placeholder="Choose shift"
                     onChange={(value) => applyMakeupPreset(row.id, value as ShiftPresetValue)}
                   />
@@ -390,7 +415,7 @@ export function RequestForm({ ptoRemaining, plannedExtraHours = 0, editRequest, 
               </div>
               {makeupRows.length > 1 ? (
                 <button
-                  aria-label={earnsPto ? "Remove extra-hours row" : "Remove make-up row"}
+                  aria-label={earnsPto ? "Remove Bankable PTO row" : "Remove scheduled hours row"}
                   className="btn-ghost compact icon-only"
                   type="button"
                   onClick={() => removeMakeupRow(row.id)}
@@ -405,12 +430,12 @@ export function RequestForm({ ptoRemaining, plannedExtraHours = 0, editRequest, 
       ) : null}
       {earnsPto && makeupHours > 0 ? (
         <p className="notice success" aria-live="polite">
-          Extra hours: <strong>{makeupHours}h</strong>, which adds <strong>{makeupHours}h</strong> of PTO once approved and worked.
+          <span>Adds <strong>{makeupHours}h</strong> of PTO once approved and worked.</span>
         </p>
       ) : null}
       {needsMakeup && requestedHours > 0 ? (
         <p className={`notice ${makeupCovered ? "success" : "warning"}`} aria-live="polite">
-          Make-up planned: <strong>{makeupHours}h</strong> of <strong>{requestedHours}h</strong> needed
+          Scheduled: <strong>{makeupHours}h</strong> of <strong>{requestedHours}h</strong> needed
           {makeupCovered ? " ✓" : ` (add ${roundHours(requestedHours - makeupHours)}h more)`}
         </p>
       ) : null}

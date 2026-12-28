@@ -1,5 +1,7 @@
 export const SHIFT_PRESETS = [
   { value: "custom", label: "Custom", startTime: "", endTime: "", hours: 0 },
+  // The usual time for Bankable PTO hours. Not offered for time off: regular hours start at 9.
+  { value: "before-work", label: "Before work", startTime: "07:00", endTime: "09:00", hours: 2 },
   { value: "full-day", label: "Full day", startTime: "09:00", endTime: "17:00", hours: 8 },
   { value: "first-half", label: "First half", startTime: "09:00", endTime: "13:00", hours: 4 },
   { value: "second-half", label: "Second half", startTime: "13:00", endTime: "17:00", hours: 4 },

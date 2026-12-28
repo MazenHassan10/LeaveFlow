@@ -42,7 +42,7 @@ const byReason = async (reason: string) => (await getSnapshot()).requests.find((
 // --- Make-up hours must cover the hours off (Additional / Emergency) ---
 await assert.rejects(
   () => createTimeOffRequest(alice, form("Additional Time Off", "short", "2026-12-01", "09:00", "17:00", [["2026-12-06", "09:00", "15:00"]])),
-  /covers 6h but you're taking 8h off\. Add 2h more/
+  /cover 6h but you're taking 8h off\. Add 2h more/
 );
 await createTimeOffRequest(alice, form("Emergency/Exception", "covered", "2026-12-02", "09:00", "13:00",
   [["2026-12-06", "09:00", "11:00"], ["2026-12-07", "08:00", "10:00"]]));
@@ -66,7 +66,7 @@ const exam = await byReason("exam");
 await assert.rejects(() => updatePendingRequest(bob, exam.id, form("PTO", "exam", "2026-12-14", "09:00", "13:00")), /only edit your own requests/);
 await assert.rejects(
   () => updatePendingRequest(alice, exam.id, form("Additional Time Off", "exam", "2026-12-14", "09:00", "17:00", [["2026-12-20", "09:00", "12:00"]])),
-  /covers 3h but you're taking 8h off/
+  /cover 3h but you're taking 8h off/
 );
 const edited = await updatePendingRequest(alice, exam.id, form("Additional Time Off", "exam (half day)", "2026-12-15", "13:00", "17:00",
   [["2026-12-20", "08:00", "10:00"], ["2026-12-21", "08:00", "10:00"]]));

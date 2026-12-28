@@ -63,7 +63,7 @@ http://localhost:3000/api/auth/callback/google
 
 The first login from `apatel@scopeshealthcare.com` becomes the protected Admin. Other Google accounts start as Pending until an admin activates them.
 
-## Gmail notifications and reminders
+## Gmail notifications and weekly schedules
 
 LeaveFlow sends email through the Gmail API. Configure these server-side environment variables:
 
@@ -83,11 +83,14 @@ Request notifications:
 - New non-duplicate requests email all Active Admins.
 - Approved or rejected requests email the employee who submitted the request.
 
-Reminder notifications:
+Weekly schedule emails:
 
-- `vercel.json` calls `/api/cron/day-before-reminders` at 15:00 and 16:00 UTC.
-- The route only sends when the Los Angeles local hour is 8 AM, which handles Pacific daylight saving time.
-- The route uses `CRON_SECRET` for authorization and records sends in `email_notifications` to avoid duplicate reminder emails.
+- Every Sunday at 7 PM Pacific, each active Employee and Manager gets their schedule for the next two weeks, and one email with everyone's schedule goes to `SCHEDULE_COPY_EMAIL` (`src/lib/pto.ts`).
+- Regular hours are Monday to Friday, 9 AM to 5 PM Pacific. Company holidays (Admin dashboard, Holidays tab), approved time off and approved shifts are applied on top.
+- `vercel.json` calls `/api/cron/weekly-schedule` on Mondays at 02:00 and 03:00 UTC. The route only sends when it is Sunday 7 PM in Los Angeles, which handles Pacific daylight saving time.
+- Sends are recorded in `email_notifications`, so nobody gets the same schedule twice.
+
+`/api/cron/daily` runs once a day and creates the new year's PTO balances on January 1. Both routes use `CRON_SECRET` for authorization.
 
 ## Tests
 
@@ -97,4 +100,4 @@ Run:
 bun run test
 ```
 
-The test suite checks PTO hour math, first-admin role assignment, pending users, approval balance deduction, late notice detection, and make-up verification.
+The test suite checks PTO hour math, first-admin role assignment, pending users, approval balance deduction, late notice detection, shift confirmation, and the weekly schedule emails.

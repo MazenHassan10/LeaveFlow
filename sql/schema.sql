@@ -127,6 +127,12 @@ create table if not exists audit_events (
   created_at timestamptz not null default now()
 );
 
+create table if not exists company_holidays (
+  holiday_date date primary key,
+  name text not null,
+  created_at timestamptz not null default now()
+);
+
 create table if not exists email_notifications (
   id uuid primary key default gen_random_uuid(),
   event_key text not null,

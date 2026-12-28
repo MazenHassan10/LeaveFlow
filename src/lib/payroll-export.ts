@@ -1,6 +1,6 @@
 import type { AppSnapshot } from "./app-data";
 import { formatTime12Hour, formatWeekdayDateLabel } from "./app-time";
-import { isExtraHours, requestTypeLabel } from "./pto";
+import { requestTypeLabel, shiftKindLabel } from "./pto";
 import { approvedRequests, buildMonthSummary, inMonth, roundHours } from "./report-summary";
 
 export type ExportKind = "summary" | "detail";
@@ -20,10 +20,10 @@ export function toCsv(rows: Array<Array<string | number>>) {
 export const SUMMARY_HEADER = [
   "Employee", "Email", "Role", "Month",
   "PTO hours", "Additional time off hours", "Emergency/Exception hours", "Total hours off",
-  "Make-up hours planned", "Make-up hours worked", "Make-up hours not worked", "Make-up hours not yet marked",
+  "Scheduled hours planned (2026 requests)", "Scheduled hours worked (2026 requests)", "Scheduled hours not worked (2026 requests)", "Scheduled hours not yet marked (2026 requests)",
   "PTO hours remaining (current year)",
-  "Extra hours planned", "Extra hours worked (PTO earned)", "Extra hours not worked", "Extra hours not yet marked",
-  "PTO hours earned (current year)"
+  "Bankable PTO hours planned", "Bankable PTO hours worked", "Bankable PTO hours not worked", "Bankable PTO hours not yet marked",
+  "Bankable PTO hours earned (current year)"
 ];
 
 // One row per employee: approved hours off and make-up hours whose dates fall in the month.
@@ -57,7 +57,7 @@ export function buildDetailRows(snapshot: AppSnapshot, month: string) {
         formatTime12Hour(segment.startTime), formatTime12Hour(segment.endTime), segment.requestedHours, "", request.reason]);
     }
     for (const entry of request.makeupEntries.filter((m) => inMonth(m.date, month))) {
-      rows.push([entry.date, formatWeekdayDateLabel(entry.date).split(",")[0], ...base, isExtraHours(request.requestType) ? "Extra hours" : "Make-up", requestTypeLabel(request.requestType),
+      rows.push([entry.date, formatWeekdayDateLabel(entry.date).split(",")[0], ...base, shiftKindLabel(request.requestType), requestTypeLabel(request.requestType),
         formatTime12Hour(entry.startTime), formatTime12Hour(entry.endTime), entry.plannedHours,
         entry.verificationStatus === "Pending" ? "Not yet marked" : entry.verificationStatus, request.reason]);
     }

@@ -13,9 +13,11 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   "admin.request_deleted": "Deleted a request",
   "admin.request_converted": "Moved a request to the 2027 PTO rules",
   "admin.request_updated": "Edited a request",
-  "admin.makeup_worked": "Marked an extra or make-up shift as worked",
-  "admin.makeup_not_worked": "Marked an extra or make-up shift as not worked",
-  "admin.makeup_pending": "Reset an extra or make-up shift to pending",
+  "admin.makeup_worked": "Marked a Bankable PTO or scheduled shift as worked",
+  "admin.makeup_not_worked": "Marked a Bankable PTO or scheduled shift as not worked",
+  "admin.makeup_pending": "Reset a Bankable PTO or scheduled shift to pending",
+  "admin.holiday_added": "Added a company holiday",
+  "admin.holiday_removed": "Removed a company holiday",
   "employee.request_submitted": "Submitted a request",
   "employee.request_updated": "Edited their request",
   "employee.request_cancelled": "Cancelled their request",
@@ -30,7 +32,8 @@ const AUDIT_TARGET_LABELS: Record<string, string> = {
   time_off_request: "Request",
   user_profile: "User",
   pto_balance: "PTO balance",
-  makeup_plan_entry: "Extra or make-up shift",
+  company_holiday: "Company holiday",
+  makeup_plan_entry: "Bankable PTO or scheduled shift",
 };
 
 export function auditTargetLabel(targetType: string) {
@@ -115,7 +118,7 @@ export function describeAuditEvent(
   let subjectName: string | null = null;
   let date: string | null = null;
   let extraDays = 0;
-  let shiftName = "make-up shift";
+  let shiftName = "scheduled shift";
   if (event.targetType === "time_off_request") {
     const request = snapshot.requests.find((item) => item.id === event.targetId);
     if (request) {
@@ -137,7 +140,7 @@ export function describeAuditEvent(
         subjectId = request.employeeId;
         subjectName = profileById.get(request.employeeId)?.fullName ?? null;
         date = entry.date;
-        if (isExtraHours(request.requestType)) shiftName = "extra-hours shift";
+        if (isExtraHours(request.requestType)) shiftName = "Bankable PTO shift";
         break;
       }
     }
@@ -172,7 +175,7 @@ export function describeAuditEvent(
     }
     case "admin.request_converted":
       line = subjectName || date ? `moved ${request} to the 2027 PTO rules` : "moved a request to the 2027 PTO rules";
-      detail = Number(meta.extraHours) ? `Its ${meta.extraHours}h of make-up became extra hours` : null;
+      detail = Number(meta.extraHours) ? `Its ${meta.extraHours}h of scheduled hours became Bankable PTO` : null;
       break;
     case "admin.request_deleted":
       line = subjectName || date ? `deleted ${request}` : "deleted a request";
@@ -214,6 +217,13 @@ export function describeAuditEvent(
         ? `${meta.from !== undefined && meta.from !== null ? `${meta.from}h → ` : ""}${meta.to}h${meta.year ? ` for ${meta.year}` : ""}`
         : null;
       break;
+    case "admin.holiday_added":
+    case "admin.holiday_removed": {
+      const holidayDate = text(meta.date);
+      line = `${event.action === "admin.holiday_added" ? "added" : "removed"} the company holiday ${text(meta.name) ?? ""}`.trim();
+      detail = holidayDate ? formatWeekdayDateLabel(holidayDate) : null;
+      break;
+    }
     case "user.profile_created":
       line = "signed up";
       break;

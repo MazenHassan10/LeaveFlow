@@ -97,7 +97,7 @@ function PersonRow({ profile, isSelf }: { profile: UserProfile; isSelf: boolean 
               <input type="email" name="newEmail" required maxLength={254} autoComplete="off" autoFocus placeholder="name@gmail.com" />
             </label>
             <p className="form-hint">
-              Their requests, make-up shifts and PTO stay on this profile. Their old Google account is signed out.
+              Their requests, shifts and PTO stay on this profile. Their old Google account is signed out.
               If they already signed in with the new email, the empty profile that created is removed.
             </p>
             <div className="person-email-change-actions">

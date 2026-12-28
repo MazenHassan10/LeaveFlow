@@ -16,7 +16,7 @@ import { ReportPeopleTab } from "./report-people-tab";
 const VIEW_LABELS: Record<ReportView, string> = {
   calendar: "Calendar",
   people: "People",
-  makeup: "Extra & make-up",
+  makeup: "Bankable PTO & scheduled",
   activity: "Activity",
 };
 
@@ -104,11 +104,11 @@ export function ReportsWorkspace({ snapshot, month, thisMonth, today, initialVie
           <div className="export-menu-list">
             <a href={`/api/export?month=${month}&type=summary`} download>
               <strong>Summary CSV</strong>
-              <small>One row per person: hours off, extra hours and make-up</small>
+              <small>One row per person: time off, Bankable PTO and scheduled hours</small>
             </a>
             <a href={`/api/export?month=${month}&type=detail`} download>
               <strong>Detail CSV</strong>
-              <small>All time off, extra hours and make-up shifts</small>
+              <small>All time off, Bankable PTO and scheduled shifts</small>
             </a>
           </div>
         </details>
@@ -126,14 +126,14 @@ export function ReportsWorkspace({ snapshot, month, thisMonth, today, initialVie
           <small>of {rows.length} {rows.length === 1 ? "person" : "people"}</small>
         </div>
         <div className="attention-card">
-          <span>Extra & make-up planned</span>
+          <span>Shift hours planned</span>
           <strong>{totals.makeupPlannedHours}h</strong>
           <small>{totals.makeupCount} shift{totals.makeupCount === 1 ? "" : "s"}</small>
         </div>
         <div className="attention-card">
-          <span>Extra & make-up worked</span>
+          <span>Shift hours worked</span>
           <strong>{totals.makeupWorkedHours}h</strong>
-          <small>{totals.earnedHours}h PTO earned · {totals.notWorkedCount} not worked</small>
+          <small>{totals.earnedHours}h Bankable PTO earned · {totals.notWorkedCount} not worked</small>
         </div>
         <Link className={`attention-card${totals.toMark ? " is-urgent" : ""}`} href="/admin?tab=makeups">
           <span>Still to confirm</span>

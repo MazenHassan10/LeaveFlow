@@ -103,8 +103,8 @@ export function AdminRequestsTab({ snapshot, filters, viewerId, today, now, view
                         {group.reason ? `${group.reason} · ` : ""}
                         {group.requests.length} request{group.requests.length === 1 ? "" : "s"}
                         {group.offHours ? ` · ${group.offHours}h time off` : ""}
-                        {group.makeupHours ? ` · ${group.makeupHours}h make-up` : ""}
-                        {group.extraHours ? ` · ${group.extraHours}h extra` : ""}
+                        {group.makeupHours ? ` · ${group.makeupHours}h scheduled` : ""}
+                        {group.extraHours ? ` · ${group.extraHours}h Bankable PTO` : ""}
                       </span>
                     </div>
                     {groupIds.length > 1 ? (
@@ -207,7 +207,7 @@ function PendingRow({ request, isOwn, checked, onCheck, ptoRemaining, plannedExt
             </span>
           ))}
           <span className="pill-row">
-            <StatusBadge value={request.requestType === "PTO" ? "PTO" : extra ? "Extra hours" : request.requestType === "Emergency/Exception" ? "Emergency" : "Additional"} />
+            <StatusBadge value={request.requestType === "PTO" ? "PTO" : extra ? "Bankable PTO" : request.requestType === "Emergency/Exception" ? "Emergency" : "Additional"} />
             {request.isLateNotice ? <StatusBadge value="Late notice" /> : null}
             {request.editedAt ? <StatusBadge value="Updated" /> : null}
           </span>
@@ -218,7 +218,7 @@ function PendingRow({ request, isOwn, checked, onCheck, ptoRemaining, plannedExt
           <small>Adds {request.totalMakeupHours}h of PTO. Shifts that have ended are marked as Worked upon approval.</small>
         ) : firstMakeup ? (
           <small>
-            Make-up: {formatWeekdayDateLabel(firstMakeup.date)} {formatTimeRange12Hour(firstMakeup.startTime, firstMakeup.endTime)}
+            Scheduled hours: {formatWeekdayDateLabel(firstMakeup.date)} {formatTimeRange12Hour(firstMakeup.startTime, firstMakeup.endTime)}
             {request.makeupEntries.length > 1 ? ` + ${request.makeupEntries.length - 1} more` : ""} · {request.totalMakeupHours}h total
           </small>
         ) : null}
@@ -230,7 +230,7 @@ function PendingRow({ request, isOwn, checked, onCheck, ptoRemaining, plannedExt
                 <li className="schedule-row" key={entry.id}>
                   <div>
                     <strong>{formatWeekdayDateLabel(entry.date)}</strong>
-                    <span>{formatTimeRange12Hour(entry.startTime, entry.endTime)} PT · {entry.plannedHours}h make-up</span>
+                    <span>{formatTimeRange12Hour(entry.startTime, entry.endTime)} PT · {entry.plannedHours}h scheduled</span>
                   </div>
                 </li>
               ))}
