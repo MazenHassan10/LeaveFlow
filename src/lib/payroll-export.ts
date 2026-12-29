@@ -23,7 +23,7 @@ export const SUMMARY_HEADER = [
   "Scheduled hours planned (2026 requests)", "Scheduled hours worked (2026 requests)", "Scheduled hours not worked (2026 requests)", "Scheduled hours not yet marked (2026 requests)",
   "PTO hours remaining (current year)",
   "Bankable PTO hours planned", "Bankable PTO hours worked", "Bankable PTO hours not worked", "Bankable PTO hours not yet marked",
-  "Bankable PTO hours earned (current year)"
+  "PTO hours earned (current year)", "PTO hours carried over (current year)"
 ];
 
 // One row per employee: approved hours off and make-up hours whose dates fall in the month.
@@ -36,7 +36,7 @@ export function buildSummaryRows(snapshot: AppSnapshot, month: string) {
     roundHours(row.makeupNotWorkedHours - row.extraNotWorkedHours), roundHours(row.makeupPendingHours - row.extraPendingHours),
     row.balance ? row.balance.remainingHours : "",
     row.extraPlannedHours, row.extraWorkedHours, row.extraNotWorkedHours, row.extraPendingHours,
-    row.balance ? row.balance.earnedHours : ""
+    row.balance ? row.balance.earnedHours : "", row.balance ? row.balance.carriedHours : ""
   ]);
   return [SUMMARY_HEADER, ...rows];
 }

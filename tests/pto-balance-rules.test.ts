@@ -56,16 +56,15 @@ await assert.rejects(async () => setRequestStatus(admin, (await find(`PTO ${year
 // Additional time off with a make-up plan does not use PTO, so it is never blocked by the balance.
 await createTimeOffRequest(employee, form("Additional Time Off", `${year}-12-07`, "09:00", "17:00", [`${year}-12-12`, "09:00", "17:00"]));
 
-// A January day off asked for this year takes this year's last 2h first; the other 2h are next year's.
+// Next year's day off comes only from next year's balance, January included.
 await createTimeOffRequest(employee, form("PTO", `${year + 1}-01-05`, "09:00", "13:00"));
 await setRequestStatus(admin, (await find(`PTO ${year + 1}-01-05`)).id, "Approved");
-assert.equal((await find(`PTO ${year + 1}-01-05`)).priorYearHours, 2);
-assert.equal((await balance()).usedHours, 10);
+assert.equal((await balance()).usedHours, 8);
+assert.equal((await balance()).remainingHours, 2);
 
-// From February on, next year's day off leaves this year's balance alone.
 await createTimeOffRequest(employee, form("PTO", `${year + 1}-02-05`, "09:00", "13:00"));
 await setRequestStatus(admin, (await find(`PTO ${year + 1}-02-05`)).id, "Approved");
-assert.equal((await balance()).usedHours, 10);
+assert.equal((await balance()).usedHours, 8);
 assert.equal((await balance()).calendarYear, year);
 
 console.log("PTO balance rule tests passed.");

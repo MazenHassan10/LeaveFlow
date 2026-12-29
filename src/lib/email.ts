@@ -1,6 +1,6 @@
 import { formatTimeRange12Hour, formatWeekdayDateLabel } from "./app-time";
 import type { TimeOffRequest, UserProfile } from "./app-data";
-import { isExtraHours, priorYearSplitLabel, requestTypeLabel } from "./pto";
+import { isExtraHours, requestTypeLabel } from "./pto";
 import { REGULAR_END, REGULAR_START, scheduleHoursLabel, totalHours, type ScheduleDay } from "./work-schedule";
 
 // The hours of a request's shifts: "Bankable PTO hours", or "Scheduled hours" on an old 2026 request.
@@ -384,7 +384,6 @@ export function buildNewRequestEmail(
         ["Requested hours", `${request.totalRequestedHours}h`],
         ["Scheduled hours", `${request.totalMakeupHours}h`],
         ["Late notice", request.isLateNotice ? "Yes" : "No"],
-        ...(priorYearSplitLabel(request) ? [["Charged to", priorYearSplitLabel(request)!] as [string, string]] : []),
       ])),
       extra ? "" : renderSection("Requested time", requestedTimeTable(request)),
       renderSection(shiftSectionTitle(request), makeupPlanTable(request)),

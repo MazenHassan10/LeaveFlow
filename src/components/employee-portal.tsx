@@ -1,6 +1,6 @@
 import type { AppSnapshot, UserProfile } from "@/src/lib/app-data";
 import { losAngelesDate, losAngelesYear } from "@/src/lib/app-time";
-import { buildUpcomingEvents, groupEmployeeRequests, plannedExtraHours } from "@/src/lib/employee-schedule";
+import { buildUpcomingEvents, groupEmployeeRequests } from "@/src/lib/employee-schedule";
 import { PTO_ALLOWANCE_HOURS } from "@/src/lib/pto";
 import { PageHeader } from "./page-header";
 import { RequestForm } from "./request-form";
@@ -26,6 +26,7 @@ export function EmployeePortal({
     employeeId: profile.id,
     calendarYear,
     annualAllowanceHours: PTO_ALLOWANCE_HOURS,
+    carriedHours: 0,
     earnedHours: 0,
     usedHours: 0,
     remainingHours: PTO_ALLOWANCE_HOURS,
@@ -49,7 +50,6 @@ export function EmployeePortal({
         <RequestForm
           key={editRequest?.id ?? "new"}
           ptoRemaining={balance.remainingHours}
-          plannedExtraHours={plannedExtraHours(requests, profile.id, calendarYear)}
           editRequest={editRequest}
         />
         <section className="panel">
@@ -59,14 +59,15 @@ export function EmployeePortal({
             used={balance.usedHours}
             total={balance.annualAllowanceHours}
             earned={balance.earnedHours}
+            carried={balance.carriedHours}
+            year={balance.calendarYear}
             remaining={balance.remainingHours}
           />
           <p className="form-hint">
-            Beginning January 1, 2027, all time off will be managed through Paid Time Off (PTO). If you need
-            additional time off beyond your available balance, you may earn Bankable PTO by working additional
-            scheduled hours. Once approved and worked, these hours will be added to your PTO balance for the current calendar
-            year. Any remaining PTO at year-end may be used for time off in January of the following year, provided
-            the request is submitted by December 31.
+            Beginning January 1, 2027, all time off is Paid Time Off (PTO), taken from one balance. If you need more
+            than your balance, you may earn PTO by working additional scheduled hours: submit a Bankable PTO request,
+            and the hours are added to your balance once approved and worked. Any PTO you have not used by
+            December 31 moves to the next year.
           </p>
           <h2>My requests</h2>
           {groups.pending.length ? (

@@ -133,7 +133,7 @@ export function ReportsWorkspace({ snapshot, month, thisMonth, today, initialVie
         <div className="attention-card">
           <span>Shift hours worked</span>
           <strong>{totals.makeupWorkedHours}h</strong>
-          <small>{totals.earnedHours}h Bankable PTO earned · {totals.notWorkedCount} not worked</small>
+          <small>{totals.earnedHours}h PTO earned · {totals.notWorkedCount} not worked</small>
         </div>
         <Link className={`attention-card${totals.toMark ? " is-urgent" : ""}`} href="/admin?tab=makeups">
           <span>Still to confirm</span>

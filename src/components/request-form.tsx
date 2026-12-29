@@ -6,7 +6,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { adminUpdateRequestAction, submitTimeOffRequest, updateTimeOffRequest, type SubmitRequestState } from "@/app/actions";
 import type { TimeOffRequest } from "@/src/lib/app-data";
 import { losAngelesDate } from "@/src/lib/app-time";
-import { calculateHours, canUsePriorYear, isExtraHours, isLegacyRequestType, NEW_POLICY_START } from "@/src/lib/pto";
+import { calculateHours, isExtraHours, isLegacyRequestType, NEW_POLICY_START } from "@/src/lib/pto";
 import { SHIFT_PRESETS, shiftPresetFor, type ShiftPresetValue } from "@/src/lib/shift-presets";
 import { DatePickerInput } from "./date-picker-input";
 import { DropdownField } from "./dropdown-field";
@@ -88,8 +88,6 @@ function LocalTimeHint({ date, startTime, endTime }: { date: string; startTime: 
 type RequestFormProps = {
   // Remaining PTO for the current year, used to warn before submitting.
   ptoRemaining: number;
-  // Extra hours asked for this year that are not marked worked yet.
-  plannedExtraHours?: number;
   // When set, the form edits this pending request instead of creating a new one.
   editRequest?: TimeOffRequest | null;
   // "admin": an Admin or Manager fixing someone's pending or approved request from the dashboard.
@@ -104,7 +102,7 @@ async function adminSave(_previousState: SubmitRequestState, formData: FormData)
   return result.status === "done" ? { status: "updated", message: result.message } : { status: "error", message: result.message };
 }
 
-export function RequestForm({ ptoRemaining, plannedExtraHours = 0, editRequest, mode = "employee", onCancel, onDone }: RequestFormProps) {
+export function RequestForm({ ptoRemaining, editRequest, mode = "employee", onCancel, onDone }: RequestFormProps) {
   const isAdmin = mode === "admin" && Boolean(editRequest);
   const router = useRouter();
   const editSegment = editRequest?.segments[0];
@@ -114,8 +112,6 @@ export function RequestForm({ ptoRemaining, plannedExtraHours = 0, editRequest, 
     ? { preset: presetForTimes(editSegment.startTime, editSegment.endTime), startTime: editSegment.startTime, endTime: editSegment.endTime }
     : { preset: "custom", startTime: "", endTime: "" });
   const [makeupRows, setMakeupRows] = useState<MakeupRow[]>(() => initialMakeupRows(editRequest));
-  // January days off can use last year's leftover hours first. On by default: those hours expire otherwise.
-  const [usePriorYear, setUsePriorYear] = useState(editRequest ? (editRequest.priorYearHours ?? 0) > 0 : true);
   const [state, formAction] = useActionState(isAdmin ? adminSave : editRequest ? updateTimeOffRequest : submitTimeOffRequest, initialState);
   const formRef = useRef<HTMLFormElement>(null);
   const previousRowCount = useRef(makeupRows.length);
@@ -131,13 +127,6 @@ export function RequestForm({ ptoRemaining, plannedExtraHours = 0, editRequest, 
   const dateYear = segmentDate ? Number(segmentDate.slice(0, 4)) : balanceYear;
   // The balance we know is this year's, so the warning only applies to days off taken this year.
   const exceedsPto = requestType === "PTO" && dateYear === balanceYear && requestedHours > ptoRemaining;
-  const submittedDate = editRequest ? losAngelesDate(new Date(editRequest.submittedAt)) : today;
-  const priorYearOffered = requestType === "PTO" && Boolean(segmentDate) && canUsePriorYear(segmentDate, submittedDate);
-  // Last year's balance is only known while that year is still running.
-  const priorKnown = priorYearOffered && dateYear - 1 === balanceYear;
-  const priorOwn = editRequest?.status === "Approved" && editRequest.requestType === "PTO" ? editRequest.priorYearHours ?? 0 : 0;
-  const priorAvailable = roundHours(Math.max(ptoRemaining + plannedExtraHours + priorOwn, 0));
-  const fromPrior = roundHours(Math.min(requestedHours, priorAvailable));
   const requestTypeOptions = requestTypeOptionsFor(today, editRequest?.requestType);
   // Only an admin fixing an existing old-type request may keep it on a 2027 date.
   const legacyTooLate = needsMakeup && segmentDate >= NEW_POLICY_START && !(isAdmin && editRequest?.requestType === requestType);
@@ -272,8 +261,8 @@ export function RequestForm({ ptoRemaining, plannedExtraHours = 0, editRequest, 
         <p className="notice info">
           Schedule Bankable PTO hours in advance, or log approved hours that have already been worked. Completed hours
           will be credited to {isAdmin ? "the user's" : "your"} PTO balance upon administrative approval. Upcoming hours will be credited once
-          the shift has been completed and confirmed by an administrator. All Bankable PTO is applied to the calendar
-          year in which the hours were worked.
+          the shift has been completed and confirmed by an administrator. Any PTO that isn't used by year-end moves to
+          next year's balance.
         </p>
       ) : (
       <>
@@ -321,24 +310,7 @@ export function RequestForm({ ptoRemaining, plannedExtraHours = 0, editRequest, 
           From January 1, 2027 time off is PTO only, so this will be refused. Choose PTO, or request Bankable PTO first to earn more.
         </p>
       ) : null}
-      {/* Only admins see the balance and choose which year pays; employees just ask for the time off. */}
-      {isAdmin && priorYearOffered ? (
-        <>
-          <label className="checkbox-label">
-            <input type="checkbox" name="usePriorYear" checked={usePriorYear} onChange={(event) => setUsePriorYear(event.target.checked)} />
-            Use {isAdmin ? "their" : "my"} {dateYear - 1} hours first for this January time off
-          </label>
-          {usePriorYear && priorKnown && requestedHours > 0 ? (
-            <p className="notice info" aria-live="polite">
-              <strong>{fromPrior}h</strong> from {dateYear - 1}
-              {requestedHours > fromPrior ? <> and <strong>{roundHours(requestedHours - fromPrior)}h</strong> from {dateYear}</> : null}.
-              {" "}{priorAvailable}h {priorAvailable === 1 ? "is" : "are"} available from {dateYear - 1}
-              {plannedExtraHours > 0 ? `, counting ${plannedExtraHours}h of Bankable PTO that still have to be worked before this can be approved` : ""}.
-            </p>
-          ) : null}
-          {!usePriorYear ? <p className="form-hint">This will come out of {dateYear} PTO only. Unused {dateYear - 1} hours end on December 31.</p> : null}
-        </>
-      ) : null}
+      {/* Only admins see the balance here; employees just ask for the time off. */}
       {isAdmin && requestType === "PTO" && dateYear === balanceYear ? (
         <p className={`notice ${exceedsPto ? "warning" : "info"}`} role={exceedsPto ? "alert" : undefined}>
           {exceedsPto

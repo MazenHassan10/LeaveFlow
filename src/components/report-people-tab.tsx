@@ -23,7 +23,7 @@ const COLUMNS: Array<{ key: SortKey; label: string; numeric?: boolean }> = [
 function sortValue(row: MonthPersonRow, key: SortKey): number | string {
   switch (key) {
     case "name": return row.profile.fullName.toLowerCase();
-    case "pto": return row.balance ? row.balance.usedHours / ((row.balance.annualAllowanceHours + row.balance.earnedHours) || 1) : -1;
+    case "pto": return row.balance ? row.balance.usedHours / ((row.balance.annualAllowanceHours + row.balance.carriedHours + row.balance.earnedHours) || 1) : -1;
     case "off": return row.offHours;
     case "makeup": return row.makeupPlannedHours;
     case "worked": return row.makeupWorkedHours;
@@ -34,12 +34,12 @@ function sortValue(row: MonthPersonRow, key: SortKey): number | string {
 
 function PtoUsage({ row }: { row: MonthPersonRow }) {
   if (!row.balance) return <span className="muted-text">Not tracked</span>;
-  const { usedHours, annualAllowanceHours, earnedHours, remainingHours } = row.balance;
-  // What they can take this year: the allowance plus PTO earned from worked extra hours.
-  const available = Number((annualAllowanceHours + earnedHours).toFixed(2));
+  const { usedHours, annualAllowanceHours, carriedHours, earnedHours, remainingHours } = row.balance;
+  // What they can take this year: the allowance plus PTO earned this year or carried over.
+  const available = Number((annualAllowanceHours + carriedHours + earnedHours).toFixed(2));
   const share = available > 0 ? Math.min(usedHours / available, 1) : 1;
   return (
-    <span className="pto-usage" title={`${annualAllowanceHours}h allowance + ${earnedHours}h Bankable PTO earned · ${remainingHours}h remaining`}>
+    <span className="pto-usage" title={`${annualAllowanceHours}h allowance + ${earnedHours}h earned${carriedHours ? ` + ${carriedHours}h carried over` : ""} · ${remainingHours}h remaining`}>
       <span>{usedHours}h of {available}h</span>
       <span className={`usage-bar${share >= 0.9 ? " is-high" : ""}`} aria-hidden="true">
         <span style={{ width: `${Math.round(share * 100)}%` }} />

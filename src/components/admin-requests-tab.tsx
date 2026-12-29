@@ -3,8 +3,7 @@
 import { useState } from "react";
 import { bulkDecideAction } from "@/app/actions";
 import type { AppSnapshot, TimeOffRequest } from "@/src/lib/app-data";
-import { PTO_ALLOWANCE_HOURS, isExtraHours, priorYearSplitLabel } from "@/src/lib/pto";
-import { plannedExtraHours } from "@/src/lib/employee-schedule";
+import { PTO_ALLOWANCE_HOURS, isExtraHours } from "@/src/lib/pto";
 import { groupByPersonAndReason, requestMatches, type AdminFilters } from "@/src/lib/admin-workspace";
 import { addCivilDays, shiftHasEnded, formatTimeRange12Hour, formatTimestampInLosAngeles, formatWeekdayDateLabel } from "@/src/lib/app-time";
 import { RECENT_WINDOW_DAYS, requestEventDates } from "@/src/lib/approval-groups";
@@ -121,7 +120,6 @@ export function AdminRequestsTab({ snapshot, filters, viewerId, today, now, view
                       request={request}
                       isOwn={request.employeeId === viewerId}
                       ptoRemaining={ptoRemainingFor(snapshot, request)}
-                      plannedExtraHours={plannedExtraHours(snapshot.requests, request.employeeId, Number(today.slice(0, 4)))}
                       checked={activeSelection.includes(request.id)}
                       onCheck={(on) => toggle([request.id], on)}
                     />
@@ -160,8 +158,7 @@ export function AdminRequestsTab({ snapshot, filters, viewerId, today, now, view
   );
 }
 
-function PendingRow({ request, isOwn, checked, onCheck, ptoRemaining, plannedExtraHours: planned }: {
-  plannedExtraHours: number;
+function PendingRow({ request, isOwn, checked, onCheck, ptoRemaining }: {
   request: TimeOffRequest;
   isOwn: boolean;
   checked: boolean;
@@ -182,7 +179,6 @@ function PendingRow({ request, isOwn, checked, onCheck, ptoRemaining, plannedExt
           mode="admin"
           editRequest={request}
           ptoRemaining={ptoRemaining}
-          plannedExtraHours={planned}
           onCancel={() => setEditing(false)}
           onDone={(message) => { setEditing(false); setNotice(message); }}
         />
@@ -212,7 +208,6 @@ function PendingRow({ request, isOwn, checked, onCheck, ptoRemaining, plannedExt
             {request.editedAt ? <StatusBadge value="Updated" /> : null}
           </span>
         </div>
-        {priorYearSplitLabel(request) ? <small>Charged: {priorYearSplitLabel(request)}</small> : null}
         {request.workNote ? <small>Working on: {request.workNote}</small> : null}
         {extra ? (
           <small>Adds {request.totalMakeupHours}h of PTO. Shifts that have ended are marked as Worked upon approval.</small>

@@ -17,7 +17,7 @@ import {
   losAngelesDate,
   shiftHasEnded
 } from "@/src/lib/app-time";
-import { isExtraHours, priorYearSplitLabel } from "@/src/lib/pto";
+import { isExtraHours } from "@/src/lib/pto";
 import { IconEdit } from "./icons";
 import { RequestForm } from "./request-form";
 
@@ -103,7 +103,6 @@ export function AdminRequestCard({ request, profiles, viewerId, now, ptoRemainin
           <span>
             {request.requestType} · {request.totalRequestedHours}h requested
             {request.totalMakeupHours ? ` · ${request.totalMakeupHours}h scheduled` : ""}
-            {priorYearSplitLabel(request) ? ` · ${priorYearSplitLabel(request)}` : ""}
           </span>
         )}
         {request.segments.length ? (

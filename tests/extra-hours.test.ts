@@ -114,12 +114,13 @@ await deleteRequest(admin, logged.id);
 
 // 12h of PTO is more than the 8h allowance. The employee can still ask; approval is refused until
 // the extra hours are worked.
-const bigPto = () => timeOff("PTO", "2027-03-10", "09:00", "21:00");
+const Y = Number(today.slice(0, 4));
+const bigPto = () => timeOff("PTO", `${Y}-03-10`, "09:00", "21:00");
 const approve = async (reason: string) => setRequestStatus(admin, (await find(reason)).id, "Approved");
 await createTimeOffRequest(employee, bigPto());
-await assert.rejects(() => approve("PTO 2027-03-10"), /requires 12 hours, but only 8 hours are available for 2027.*Bankable PTO hours/);
+await assert.rejects(() => approve(`PTO ${Y}-03-10`), /requires 12 hours, but only 8 hours are available for .*Bankable PTO hours/);
 
-await createTimeOffRequest(employee, extraHours("campaign launch", [["2027-03-01", "17:00", "19:00"], ["2027-03-02", "17:00", "19:00"]]));
+await createTimeOffRequest(employee, extraHours("campaign launch", [[`${Y}-03-01`, "17:00", "19:00"], [`${Y}-03-02`, "17:00", "19:00"]]));
 const extra = await find("campaign launch");
 assert.equal(extra.segments.length, 0, "extra hours take no time off");
 assert.equal(extra.totalRequestedHours, 0);
@@ -127,33 +128,37 @@ assert.equal(extra.totalMakeupHours, 4);
 assert.equal(extra.isLateNotice, false);
 
 // Submitting it again is caught as a duplicate.
-assert.equal((await createTimeOffRequest(employee, extraHours("campaign launch", [["2027-03-02", "17:00", "19:00"], ["2027-03-01", "17:00", "19:00"]]))).status, "duplicate");
+assert.equal((await createTimeOffRequest(employee, extraHours("campaign launch", [[`${Y}-03-02`, "17:00", "19:00"], [`${Y}-03-01`, "17:00", "19:00"]]))).status, "duplicate");
 
 // Approved but not yet worked: nothing is earned.
-await setRequestStatus(admin, extra.id, "Approved");
-await assert.rejects(() => approve("PTO 2027-03-10"), /only 8 hours are available/);
+await setRequestStatus(admin, extra.id, "Approved", null, new Date(`${Y}-01-01T12:00:00-08:00`));
+await assert.rejects(() => approve(`PTO ${Y}-03-10`), /only 8 hours are available/);
 
 // Worked and marked: the hours join the 2027 PTO balance.
-const afterShifts = new Date("2027-03-03T12:00:00-08:00");
+const afterShifts = new Date(`${Y}-03-03T12:00:00-08:00`);
 for (const entry of extra.makeupEntries) await verifyMakeup(admin, entry.id, "Worked", afterShifts);
-await approve("PTO 2027-03-10");
+await approve(`PTO ${Y}-03-10`);
 
 // The balance is now 0h, so nothing more fits, and the earned hours can't be taken back.
-await createTimeOffRequest(employee, timeOff("PTO", "2027-03-11", "09:00", "10:00"));
-await assert.rejects(() => approve("PTO 2027-03-11"), /only 0 hours are available/);
-await assert.rejects(() => verifyMakeup(admin, extra.makeupEntries[0].id, "Not Worked", afterShifts), /already been used in 2027/);
+await createTimeOffRequest(employee, timeOff("PTO", `${Y}-03-11`, "09:00", "10:00"));
+await assert.rejects(() => approve(`PTO ${Y}-03-11`), /only 0 hours are available/);
+await assert.rejects(() => verifyMakeup(admin, extra.makeupEntries[0].id, "Not Worked", afterShifts), /already been used in/);
 assert.equal((await find("campaign launch")).makeupEntries[0].verificationStatus, "Worked");
-await assert.rejects(() => deleteRequest(admin, extra.id), /already been used in 2027/);
+await assert.rejects(() => deleteRequest(admin, extra.id), /already been used in/);
 assert.ok(await find("campaign launch"), "a refused delete keeps the request");
 
-// Earned hours are yearly: 2027 hours do nothing for 2028.
-await createTimeOffRequest(employee, timeOff("PTO", "2028-01-05", "09:00", "19:00"));
-await assert.rejects(() => approve("PTO 2028-01-05"), /only 8 hours are available for 2028/);
+// Used hours don't carry: next year is the plain 48h allowance.
+await createTimeOffRequest(employee, timeOff("PTO", `${Y + 1}-01-05`, "00:00", "23:00"));
+await createTimeOffRequest(employee, timeOff("PTO", `${Y + 1}-01-06`, "00:00", "23:00"));
+await createTimeOffRequest(employee, timeOff("PTO", `${Y + 1}-01-07`, "09:00", "12:00"));
+await approve(`PTO ${Y + 1}-01-05`);
+await approve(`PTO ${Y + 1}-01-06`);
+await assert.rejects(() => approve(`PTO ${Y + 1}-01-07`), new RegExp(`only 2 hours are available for ${Y + 1}`));
 
 // Once the PTO is removed, the extra hours can be un-marked again.
-await deleteRequest(admin, (await find("PTO 2027-03-10")).id);
+await deleteRequest(admin, (await find(`PTO ${Y}-03-10`)).id);
 await verifyMakeup(admin, extra.makeupEntries[0].id, "Not Worked", afterShifts);
 await createTimeOffRequest(employee, bigPto());
-await assert.rejects(() => approve("PTO 2027-03-10"), /only 10 hours are available/);
+await assert.rejects(() => approve(`PTO ${Y}-03-10`), /only 10 hours are available/);
 
 console.log("Bankable PTO tests passed.");

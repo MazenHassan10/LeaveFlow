@@ -60,6 +60,7 @@ create table public.time_off_requests (
   total_makeup_hours numeric(6,2) not null default 0,
   is_late_notice boolean not null default false,
   requires_makeup_plan boolean not null default false,
+  -- Not used since 2026-12-30: a day off is charged only to the year it falls in.
   prior_year_hours numeric(6,2) not null default 0,
   work_note text,
   status public.request_status not null default 'Pending',

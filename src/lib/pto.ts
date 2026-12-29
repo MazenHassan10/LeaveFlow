@@ -16,7 +16,7 @@ export function roleTracksPto(role: AppRole) {
   return role === "Employee" || role === "Manager";
 }
 export type RequestStatus = "Pending" | "Approved" | "Rejected" | "Cancelled";
-// "Extra Hours": approved extra work that, once marked worked, is added to the person's PTO for that year.
+// "Extra Hours": approved extra work that, once marked worked, is added to the person's PTO balance.
 // "Additional Time Off" and "Emergency/Exception" are the old make-up-afterwards types; they end with 2026.
 export type RequestType = "PTO" | "Extra Hours" | "Additional Time Off" | "Emergency/Exception";
 export const REQUEST_TYPES: RequestType[] = ["PTO", "Extra Hours", "Additional Time Off", "Emergency/Exception"];
@@ -64,20 +64,40 @@ export function isLateNotice(todayISO: string, firstDate: string) {
   return daysBetween(todayISO, firstDate) < ADVANCE_NOTICE_DAYS;
 }
 
-// A January day off can be paid from last year's leftover hours (allowance and earned), as long as
-// it was requested before that year ended. `submittedISO` is the Pacific date the request was made.
-export function canUsePriorYear(segmentDate: string, submittedISO: string) {
-  return segmentDate.slice(5, 7) === "01" && Number(submittedISO.slice(0, 4)) < Number(segmentDate.slice(0, 4));
-}
+// One PTO balance per calendar year. It starts with the yearly allowance, plus everything left unused
+// from the year before ("carried"), plus hours earned this year, minus the time off taken.
+export type YearBalance = {
+  year: number;
+  allowance: number;
+  carried: number;
+  earned: number;
+  used: number;
+  remaining: number;
+};
 
-// "6h from 2026 + 2h from 2027" for a January day off that uses last year's hours; null otherwise.
-export function priorYearSplitLabel(request: { priorYearHours?: number; totalRequestedHours: number; segments: Array<{ date: string }> }) {
-  const prior = request.priorYearHours ?? 0;
-  const date = request.segments[0]?.date;
-  if (!prior || !date) return null;
-  const year = Number(date.slice(0, 4));
-  const rest = Number((request.totalRequestedHours - prior).toFixed(2));
-  return rest > 0 ? `${prior}h from ${year - 1} + ${rest}h from ${year}` : `${prior}h from ${year - 1}`;
+const roundPto = (value: number) => Number(value.toFixed(2));
+
+// Works out every year from the first one known up to `throughYear`, because what carries into a
+// year depends on the year before. All unused hours move on, whether from the allowance or earned.
+export function buildYearBalances(
+  rows: Array<{ year: number; allowance: number; used: number }>,
+  earned: Array<{ year: number; hours: number }>,
+  throughYear?: number
+): YearBalance[] {
+  const years = [...rows.map((row) => row.year), ...earned.map((item) => item.year), ...(throughYear ? [throughYear] : [])];
+  if (!years.length) return [];
+  const balances: YearBalance[] = [];
+  let carried = 0;
+  for (let year = Math.min(...years); year <= Math.max(...years); year += 1) {
+    const row = rows.find((item) => item.year === year);
+    const allowance = row?.allowance ?? PTO_ALLOWANCE_HOURS;
+    const used = row?.used ?? 0;
+    const earnedHours = roundPto(earned.filter((item) => item.year === year).reduce((total, item) => total + item.hours, 0));
+    const remaining = roundPto(allowance + carried + earnedHours - used);
+    balances.push({ year, allowance, carried, earned: earnedHours, used, remaining });
+    carried = Math.max(remaining, 0);
+  }
+  return balances;
 }
 
 export function roleForEmail(email: string) {

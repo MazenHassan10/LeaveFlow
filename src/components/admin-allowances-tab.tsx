@@ -35,14 +35,15 @@ function AllowanceRow({ profile, balance }: { profile: UserProfile; balance?: Pt
   const saved = balance?.annualAllowanceHours ?? PTO_ALLOWANCE_HOURS;
   const used = balance?.usedHours ?? 0;
   const earned = balance?.earnedHours ?? 0;
+  const carried = balance?.carriedHours ?? 0;
   const [value, setValue] = useState(String(saved));
   const allowance = Number(value);
   const valid = value.trim() !== "" && Number.isFinite(allowance) && allowance >= 0;
   const dirty = valid && allowance !== saved;
   // Preview with the value being typed so the bar reacts before saving.
   const shownAllowance = valid ? allowance : saved;
-  // Extra hours that were worked add to what the person can take.
-  const available = Number((shownAllowance + earned).toFixed(2));
+  // Hours earned by extra work (this year, or carried over from last year) add to the same balance.
+  const available = Number((shownAllowance + carried + earned).toFixed(2));
   const left = Number((available - used).toFixed(2));
   const ratio = available > 0 ? Math.min(1, used / available) : used > 0 ? 1 : 0;
   const tone = left <= 0 ? "is-empty" : ratio >= 0.75 ? "is-low" : "";
@@ -74,7 +75,7 @@ function AllowanceRow({ profile, balance }: { profile: UserProfile; balance?: Pt
         <span className={`usage-bar ${tone}`} role="img" aria-label={`${used} of ${available} hours used`}>
           <span style={{ width: `${Math.round(ratio * 100)}%` }} />
         </span>
-        <small className={tone === "is-empty" ? "usage-empty" : undefined}>{used}h used{earned ? ` · ${earned}h Bankable PTO earned` : ""} · {Math.max(left, 0)}h remaining</small>
+        <small className={tone === "is-empty" ? "usage-empty" : undefined}>{used}h used{earned ? ` · ${earned}h earned` : ""}{carried ? ` · ${carried}h carried over` : ""} · {Math.max(left, 0)}h remaining</small>
       </span>
       <span role="cell" className="align-end row-actions">
         {dirty ? (

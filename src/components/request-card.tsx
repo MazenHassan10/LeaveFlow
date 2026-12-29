@@ -8,7 +8,7 @@ import {
   formatTimestampInLosAngeles,
   formatWeekdayDateLabel
 } from "@/src/lib/app-time";
-import { isExtraHours, priorYearSplitLabel, requestTypeLabel, shiftKindLabel } from "@/src/lib/pto";
+import { isExtraHours, requestTypeLabel, shiftKindLabel } from "@/src/lib/pto";
 import { ActionForm } from "./action-form";
 import { LocalTimeRange } from "./local-time";
 import { PendingSubmitButton } from "./pending-submit-button";
@@ -68,7 +68,6 @@ export function RequestCard({ request }: { request: TimeOffRequest }) {
           ) : (
             <span>
               {request.totalRequestedHours}h time off{request.totalMakeupHours ? ` · ${request.totalMakeupHours}h scheduled` : ""}
-              {priorYearSplitLabel(request) ? ` · ${priorYearSplitLabel(request)}` : ""}
             </span>
           )}
         </div>
