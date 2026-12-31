@@ -6,6 +6,7 @@ process.env.DATABASE_URL = "";
 const {
   createTimeOffRequest,
   ensureProfile,
+  getAdminSnapshot,
   getSnapshot,
   setRequestStatus,
   updateProfile,
@@ -68,5 +69,21 @@ assert.equal(snapshot.balances[newEmployee.id].remainingHours, 20.5);
 await assert.rejects(() => updatePtoAllowance(employee, employee.id, 12), /Admin access required/);
 await assert.rejects(() => updatePtoAllowance(admin, employee.id, -1), /valid non-negative/);
 await assert.rejects(() => updatePtoAllowance(admin, employee.id, "not-hours"), /valid non-negative/);
+
+// Each year has its own allowance, and unused hours carry into the next one.
+const thisYear = snapshot.balances[employee.id].calendarYear;
+let byYear = (await getAdminSnapshot()).balancesByYear!;
+assert.equal(byYear[thisYear][employee.id].remainingHours, 20);
+assert.equal(byYear[thisYear + 1][employee.id].annualAllowanceHours, 48);
+assert.equal(byYear[thisYear + 1][employee.id].carriedHours, 20);
+assert.equal(byYear[thisYear + 1][employee.id].remainingHours, 68);
+
+await updatePtoAllowance(admin, employee.id, 40, thisYear + 1);
+byYear = (await getAdminSnapshot()).balancesByYear!;
+assert.equal(byYear[thisYear][employee.id].annualAllowanceHours, 24, "this year is unchanged");
+assert.equal(byYear[thisYear + 1][employee.id].annualAllowanceHours, 40);
+assert.equal(byYear[thisYear + 1][employee.id].remainingHours, 60);
+await assert.rejects(() => updatePtoAllowance(admin, employee.id, 40, thisYear + 2), /last year, this year or next year/);
+await assert.rejects(() => updatePtoAllowance(admin, employee.id, 40, Number.NaN), /last year, this year or next year/);
 
 console.log("PTO allowance tests passed.");

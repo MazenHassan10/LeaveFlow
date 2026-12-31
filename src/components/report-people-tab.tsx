@@ -14,7 +14,7 @@ const COLUMNS: Array<{ key: SortKey; label: string; numeric?: boolean }> = [
   { key: "name", label: "Person" },
   { key: "pto", label: "PTO this year" },
   { key: "off", label: "Time off", numeric: true },
-  { key: "makeup", label: "Bankable PTO and scheduled hours", numeric: true },
+  { key: "makeup", label: "Shift hours", numeric: true },
   { key: "worked", label: "Worked", numeric: true },
   { key: "notWorked", label: "Not worked", numeric: true },
   { key: "toMark", label: "To confirm", numeric: true },
@@ -105,7 +105,7 @@ export function ReportPeopleTab({ rows, snapshot, month, monthName }: { rows: Mo
               </span>
               <span role="cell" data-label="PTO this year"><PtoUsage row={row} /></span>
               <span role="cell" data-label="Time off" className="align-end num">{row.offHours}h</span>
-              <span role="cell" data-label="Bankable PTO and scheduled hours" className="align-end num">{row.makeupPlannedHours}h</span>
+              <span role="cell" data-label="Shift hours" className="align-end num">{row.makeupPlannedHours}h</span>
               <span role="cell" data-label="Worked" className="align-end num">{row.makeupWorkedHours}h</span>
               <span role="cell" data-label="Not worked" className="align-end num">{row.makeupNotWorkedHours}h</span>
               <span role="cell" data-label="To confirm" className="align-end num">

@@ -24,20 +24,21 @@ type ReportsWorkspaceProps = {
   snapshot: AppSnapshot;
   month: string;
   thisMonth: string;
-  today: string;
+  now: string; // Pacific "YYYY-MM-DD HH:MM", computed on the server so it matches the first render
   initialView: ReportView;
   initialPerson: string;
   // Audit events for this month, loaded on the server.
   activity: AuditEvent[];
 };
 
-export function ReportsWorkspace({ snapshot, month, thisMonth, today, initialView, initialPerson, activity }: ReportsWorkspaceProps) {
+export function ReportsWorkspace({ snapshot, month, thisMonth, now, initialView, initialPerson, activity }: ReportsWorkspaceProps) {
+  const today = now.slice(0, 10);
   const [view, setView] = useState<ReportView>(initialView);
   const [person, setPerson] = useState(initialPerson);
 
   const people = monthPeople(snapshot, month);
   const personId = people.some((profile) => profile.id === person) ? person : "all";
-  const { rows, totals } = buildMonthSummary(snapshot, month, { personId, today });
+  const { rows, totals } = buildMonthSummary(snapshot, month, { personId, now });
   const events = buildReportCalendarEvents(snapshot).filter((event) => personId === "all" || event.employeeId === personId);
   const shortNames = buildShortNames(snapshot.profiles);
   const monthName = monthLabel(month);
@@ -164,7 +165,7 @@ export function ReportsWorkspace({ snapshot, month, thisMonth, today, initialVie
       <div id={`report-panel-${view}`} role="tabpanel" aria-labelledby={`report-tab-${view}`} className="admin-panel">
         {view === "calendar" ? <ReportCalendar month={month} today={today} events={events} shortNames={shortNames} /> : null}
         {view === "people" ? <ReportPeopleTab rows={rows} snapshot={snapshot} month={month} monthName={monthName} /> : null}
-        {view === "makeup" ? <ReportMakeupTab rows={rows} today={today} monthName={monthName} /> : null}
+        {view === "makeup" ? <ReportMakeupTab rows={rows} now={now} monthName={monthName} /> : null}
         {view === "activity" ? <ReportActivityTab events={activity} snapshot={snapshot} personId={personId} monthName={monthName} /> : null}
       </div>
     </div>

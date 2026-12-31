@@ -139,7 +139,8 @@ export async function updatePtoAllowanceAction(_previousState: ActionState, form
     await updatePtoAllowance(
       await currentProfile(),
       String(formData.get("employeeId")),
-      String(formData.get("annualAllowanceHours"))
+      String(formData.get("annualAllowanceHours")),
+      Number(formData.get("calendarYear"))
     );
     return "Allowance saved.";
   }, "The allowance could not be saved.");

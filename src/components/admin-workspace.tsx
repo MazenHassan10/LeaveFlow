@@ -147,7 +147,7 @@ export function AdminWorkspace({ snapshot, holidays, viewerId, now, initialTab }
           <AdminMakeupsTab rows={buildMakeupRows(snapshot, filters, viewerId, now)} />
         ) : null}
         {tab === "people" ? <AdminPeopleTab snapshot={snapshot} filters={filters} viewerId={viewerId} /> : null}
-        {tab === "allowances" ? <AdminAllowancesTab snapshot={snapshot} filters={filters} /> : null}
+        {tab === "allowances" ? <AdminAllowancesTab snapshot={snapshot} filters={filters} thisYear={Number(today.slice(0, 4))} /> : null}
         {tab === "holidays" ? <AdminHolidaysTab holidays={holidays} today={today} /> : null}
       </div>
     </div>

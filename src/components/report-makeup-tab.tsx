@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { MakeupEntry } from "@/src/lib/app-data";
-import { formatTimeRange12Hour, formatWeekdayDateLabel } from "@/src/lib/app-time";
+import { formatTimeRange12Hour, formatWeekdayDateLabel, shiftHasEnded } from "@/src/lib/app-time";
 import { shiftKindLabel } from "@/src/lib/pto";
 import type { MonthPersonRow } from "@/src/lib/report-summary";
 import { StatusBadge } from "./status-badge";
@@ -27,20 +27,20 @@ const STATE_LABELS: Record<MakeupState, string> = {
 // A person's list starts short; the rest is behind "Show all".
 const ROWS_BEFORE_MORE = 5;
 
-function stateOf(entry: MakeupEntry, today: string): MakeupState {
+function stateOf(entry: MakeupEntry, now: string): MakeupState {
   if (entry.verificationStatus === "Worked") return "worked";
   if (entry.verificationStatus === "Not Worked") return "notWorked";
-  return entry.date <= today ? "toMark" : "upcoming";
+  return shiftHasEnded(entry.date, entry.endTime, now) ? "toMark" : "upcoming";
 }
 
-export function ReportMakeupTab({ rows, today, monthName }: { rows: MonthPersonRow[]; today: string; monthName: string }) {
+export function ReportMakeupTab({ rows, now, monthName }: { rows: MonthPersonRow[]; now: string; monthName: string }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [showAll, setShowAll] = useState<Set<string>>(new Set());
 
-  const all = rows.flatMap((row) => row.makeups.map((item) => stateOf(item.entry, today)));
+  const all = rows.flatMap((row) => row.makeups.map((item) => stateOf(item.entry, now)));
   const count = (value: Filter) => value === "all" ? all.length : all.filter((state) => state === value).length;
   const groups = rows
-    .map((row) => ({ row, items: row.makeups.filter(({ entry }) => filter === "all" || stateOf(entry, today) === filter) }))
+    .map((row) => ({ row, items: row.makeups.filter(({ entry }) => filter === "all" || stateOf(entry, now) === filter) }))
     .filter((group) => group.items.length);
 
   return (
@@ -71,7 +71,7 @@ export function ReportMakeupTab({ rows, today, monthName }: { rows: MonthPersonR
             </header>
             <ul className="report-makeup-list">
               {visible.map(({ entry, request }) => {
-                const state = stateOf(entry, today);
+                const state = stateOf(entry, now);
                 return (
                   <li key={entry.id}>
                     <span><strong>{formatWeekdayDateLabel(entry.date)}</strong> · {formatTimeRange12Hour(entry.startTime, entry.endTime)} PT · {entry.plannedHours}h · {shiftKindLabel(request.requestType)}</span>

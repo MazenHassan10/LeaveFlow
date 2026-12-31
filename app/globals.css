@@ -3329,7 +3329,8 @@ nav a:hover .nav-icon {
 .allowance-table .data-row { grid-template-columns: minmax(0, 1.4fr) 120px minmax(0, 1.4fr) 172px; }
 .holiday-table .data-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) 140px; }
 
-.holidays-tab { display: grid; gap: var(--space-4); }
+.holidays-tab,
+.allowances-tab { display: grid; gap: var(--space-4); }
 
 .holiday-form {
   display: grid;
@@ -4097,6 +4098,8 @@ button.person-toggle:hover {
   transform: none;
 }
 
+/* Headings wrap inside their own column instead of running over the next one. */
+.data-head button.sort-button { max-width: 100%; white-space: normal; text-align: inherit; }
 .data-head .align-end button.sort-button { margin-left: auto; }
 
 button.person-toggle {

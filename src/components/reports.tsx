@@ -1,5 +1,5 @@
 import type { AppSnapshot, AuditEvent } from "@/src/lib/app-data";
-import { losAngelesDate } from "@/src/lib/app-time";
+import { losAngelesDateTime } from "@/src/lib/app-time";
 import { parseMonthParam } from "@/src/lib/report-calendar";
 import { parseReportView } from "@/src/lib/report-views";
 import { PageHeader } from "./page-header";
@@ -15,15 +15,15 @@ type ReportsProps = {
 };
 
 export function Reports({ snapshot, activity, month, view, person }: ReportsProps) {
-  const today = losAngelesDate();
+  const now = losAngelesDateTime();
   return (
     <section id="reports" className="page-section">
       <PageHeader eyebrow="Reports" title="Monthly time off and Bankable PTO" />
       <ReportsWorkspace
         snapshot={snapshot}
         month={parseMonthParam(month)}
-        thisMonth={today.slice(0, 7)}
-        today={today}
+        thisMonth={now.slice(0, 7)}
+        now={now}
         initialView={parseReportView(view)}
         initialPerson={person ?? "all"}
         activity={activity}

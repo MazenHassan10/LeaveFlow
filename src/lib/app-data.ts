@@ -119,6 +119,8 @@ export type AuditMetadata = Record<string, string | number | null>;
 export type AppSnapshot = {
   profiles: UserProfile[];
   balances: Record<string, PtoBalance>;
+  // Admin dashboard only: year -> person -> balance, for the years an admin can open.
+  balancesByYear?: Record<number, Record<string, PtoBalance>>;
   requests: TimeOffRequest[];
   auditEvents: AuditEvent[];
 };
@@ -163,6 +165,8 @@ type EmailNotificationStatus = "Sending" | "Sent" | "Failed";
 
 const memoryEmailNotifications = new Set<string>();
 let memoryHolidays: CompanyHoliday[] = [];
+// Allowances set for a year other than this one, keyed "employeeId:year".
+const memoryOtherYearAllowances = new Map<string, number>();
 
 const memory: AppSnapshot = {
   profiles: [
@@ -413,6 +417,21 @@ async function currentBalances(db: Queryable, employeeId?: string) {
   return balances;
 }
 
+// The years an admin can open under PTO allowances: last year, this year and next year.
+function isAllowanceYear(year: number) {
+  return Number.isInteger(year) && Math.abs(year - currentBalanceYear()) <= 1;
+}
+
+function groupBalancesByYear(people: Map<string, YearBalance[]>) {
+  const byYear: Record<number, Record<string, PtoBalance>> = {};
+  for (const [id, years] of people) {
+    for (const balance of years) {
+      if (isAllowanceYear(balance.year)) (byYear[balance.year] ??= {})[id] = toPtoBalance(id, balance);
+    }
+  }
+  return byYear;
+}
+
 export async function ensureProfile(user: AuthUser): Promise<UserProfile> {
   const email = user.email.toLowerCase();
   const bootstrap = roleForEmail(email);
@@ -517,20 +536,25 @@ export async function getAdminSnapshot() {
   if (!pool) {
     const snapshot = cloneMemorySnapshot({ includeAudit: false });
     snapshot.auditEvents = [];
+    snapshot.balancesByYear = groupBalancesByYear(new Map(
+      Object.keys(memory.balances).map((id) => [id, memoryYearBalances(id, currentBalanceYear() + 1)])
+    ));
     return snapshot;
   }
 
-  const [profiles, balances, requests, segments, makeupEntries] = await Promise.all([
+  const [profiles, yearBalances, requests, segments, makeupEntries] = await Promise.all([
     pool.query("select * from user_profiles order by protected_owner desc, full_name asc"),
-    currentBalances(pool),
+    loadYearBalances(pool, undefined, currentBalanceYear() + 1),
     pool.query("select * from time_off_requests order by submitted_at desc"),
     pool.query("select * from time_off_request_segments order by request_date asc, start_time asc"),
     pool.query("select * from makeup_plan_entries order by makeup_date asc, start_time asc")
   ]);
 
+  const balancesByYear = groupBalancesByYear(yearBalances);
   return {
     profiles: profiles.rows.map(mapProfile),
-    balances,
+    balances: balancesByYear[currentBalanceYear()] ?? {},
+    balancesByYear,
     requests: mapRequestRows(requests.rows, segments.rows, makeupEntries.rows),
     auditEvents: []
   };
@@ -1161,15 +1185,23 @@ export async function ensureCurrentYearBalances() {
   );
 }
 
-export async function updatePtoAllowance(actor: UserProfile, employeeId: string, annualAllowanceHours: string | number) {
+export async function updatePtoAllowance(actor: UserProfile, employeeId: string, annualAllowanceHours: string | number, calendarYear = currentBalanceYear()) {
   if (!isAdmin(actor)) throw new Error("Admin access required.");
 
   const allowance = normalizeAllowanceHours(annualAllowanceHours);
-  const calendarYear = currentBalanceYear();
+  if (!isAllowanceYear(calendarYear)) throw new Error("Choose last year, this year or next year.");
 
   if (!pool) {
     const profile = memory.profiles.find((item) => item.id === employeeId);
     if (!profile) throw new Error("Employee profile not found.");
+
+    if (calendarYear !== currentBalanceYear()) {
+      const key = `${employeeId}:${calendarYear}`;
+      const from = memoryOtherYearAllowances.get(key) ?? null;
+      memoryOtherYearAllowances.set(key, allowance);
+      await audit(actor.email, "admin.pto_allowance_updated", "pto_balance", employeeId, { from, to: allowance, year: calendarYear });
+      return;
+    }
 
     const previousAllowance = memory.balances[employeeId]?.annualAllowanceHours ?? null;
     const balance = memory.balances[employeeId] || {
@@ -1779,10 +1811,14 @@ function memoryWorkedExtraHours(employeeId: string) {
     .map((entry) => ({ year: yearOf(entry.date), hours: entry.plannedHours }));
 }
 
-// The in-memory store only keeps this year's allowance; other years use the full one.
+// The in-memory store keeps this year's allowance on the balance; other years use the one an admin
+// set for them, or the full one.
 function memoryYearBalances(employeeId: string, throughYear?: number) {
   const current = memory.balances[employeeId];
   const years = new Set<number>(current ? [current.calendarYear] : []);
+  for (const key of memoryOtherYearAllowances.keys()) {
+    if (key.startsWith(`${employeeId}:`)) years.add(Number(key.split(":").pop()));
+  }
   for (const request of memory.requests) {
     if (request.employeeId !== employeeId || request.requestType !== "PTO" || request.status !== "Approved") continue;
     for (const year of memoryPtoHoursByYear(request).keys()) years.add(year);
@@ -1790,7 +1826,7 @@ function memoryYearBalances(employeeId: string, throughYear?: number) {
   return buildYearBalances(
     [...years].map((year) => ({
       year,
-      allowance: current?.calendarYear === year ? current.annualAllowanceHours : PTO_ALLOWANCE_HOURS,
+      allowance: current?.calendarYear === year ? current.annualAllowanceHours : memoryOtherYearAllowances.get(`${employeeId}:${year}`) ?? PTO_ALLOWANCE_HOURS,
       used: memoryApprovedPtoUsed(employeeId, year)
     })),
     memoryWorkedExtraHours(employeeId),

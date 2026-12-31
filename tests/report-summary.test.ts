@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import type { AppSnapshot, TimeOffRequest, UserProfile } from "../src/lib/app-data";
+import { buildMakeupRows, DEFAULT_ADMIN_FILTERS } from "../src/lib/admin-workspace";
 import { buildSummaryRows } from "../src/lib/payroll-export";
 import { buildReportCalendarEvents, buildShortNames } from "../src/lib/report-calendar";
 import { buildMonthSummary } from "../src/lib/report-summary";
@@ -43,8 +44,8 @@ const snapshot = {
   auditEvents: [],
 } as unknown as AppSnapshot;
 
-const today = "2026-11-10";
-const { rows, totals } = buildMonthSummary(snapshot, "2026-11", { today });
+const now = "2026-11-10 12:00";
+const { rows, totals } = buildMonthSummary(snapshot, "2026-11", { now });
 const adamRow = rows.find((row) => row.profile.id === "adam")!;
 assert.equal(adamRow.offHours, 12);
 assert.equal(adamRow.ptoHours, 4);
@@ -68,10 +69,17 @@ const adamCsv = csv.find((row) => row[0] === "Adam Masrawy")!;
 assert.deepEqual(adamCsv.slice(4), [4, 8, 0, 12, 8, 3, 1, 4, 44, 0, 0, 0, 0, 0, 0]);
 
 // One person.
-const onlyMo = buildMonthSummary(snapshot, "2026-11", { personId: "mo-i", today });
+const onlyMo = buildMonthSummary(snapshot, "2026-11", { personId: "mo-i", now });
 assert.deepEqual(onlyMo.rows.map((row) => row.profile.id), ["mo-i"]);
 assert.equal(onlyMo.totals.offHours, 8);
 assert.equal(onlyMo.totals.toMark, 0);
+
+// A shift counts only once it has ended, so Reports never points at an empty Shifts to confirm list.
+for (const [time, expected] of [["06:16", 0], ["09:59", 0], ["10:00", 1]] as const) {
+  const at = `2026-11-02 ${time}`;
+  assert.equal(buildMonthSummary(snapshot, "2026-11", { now: at }).totals.toMark, expected, `to confirm at ${time}`);
+  assert.equal(buildMakeupRows(snapshot, DEFAULT_ADMIN_FILTERS, "boss", at).due.length, expected, `Admin agrees at ${time}`);
+}
 
 // Short names stay unique when first names repeat.
 const names = buildShortNames(snapshot.profiles);

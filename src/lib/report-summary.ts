@@ -1,4 +1,5 @@
 import type { AppSnapshot, MakeupEntry, PtoBalance, TimeOffRequest, UserProfile } from "./app-data";
+import { shiftHasEnded } from "./app-time";
 import { isExtraHours, roleTracksPto } from "./pto";
 
 // One month of approved time, per person. The Reports page and the payroll CSV both read this,
@@ -48,7 +49,7 @@ export type MonthPersonRow = {
   extraWorkedHours: number;
   extraNotWorkedHours: number;
   extraPendingHours: number;
-  // Pending shifts whose date has arrived: an admin should mark them.
+  // Pending shifts that have ended: an admin should mark them. Same rule as Admin > Shifts to confirm.
   toMark: number;
   // Current-year balance, only for roles whose PTO is tracked.
   balance: PtoBalance | null;
@@ -70,8 +71,9 @@ export type MonthTotals = {
   toMark: number;
 };
 
-export function buildMonthSummary(snapshot: AppSnapshot, month: string, options: { personId?: string; today?: string } = {}) {
-  const { personId = "all", today = "" } = options;
+// `now`: Pacific "YYYY-MM-DD HH:MM" (a bare date counts as the start of that day).
+export function buildMonthSummary(snapshot: AppSnapshot, month: string, options: { personId?: string; now?: string } = {}) {
+  const { personId = "all", now = "" } = options;
   const approved = approvedRequests(snapshot);
   const rows: MonthPersonRow[] = monthPeople(snapshot, month)
     .filter((profile) => personId === "all" || profile.id === personId)
@@ -110,7 +112,7 @@ export function buildMonthSummary(snapshot: AppSnapshot, month: string, options:
         extraNotWorkedHours: makeupHours("Not Worked", true),
         extraPendingHours: makeupHours("Pending", true),
         notWorkedCount: makeups.filter(({ entry }) => entry.verificationStatus === "Not Worked").length,
-        toMark: today ? makeups.filter(({ entry }) => entry.verificationStatus === "Pending" && entry.date <= today).length : 0,
+        toMark: now ? makeups.filter(({ entry }) => entry.verificationStatus === "Pending" && shiftHasEnded(entry.date, entry.endTime, now)).length : 0,
         balance: balance && roleTracksPto(profile.role) ? balance : null,
         requests: mine.filter((request) => request.segments.some((segment) => inMonth(segment.date, month))),
         makeups,
